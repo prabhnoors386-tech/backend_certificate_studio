@@ -1,0 +1,4274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CertifyZero — Free, Zero-Backend Certificate Studio</title>
+
+  <!-- Rich Google Fonts Library: Google Sans, Open-Source UI/Display Fonts & Realistic Handwritten Signature Scripts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Allura&family=Caveat:wght@500;600;700&family=Dancing+Script:wght@500;600;700&family=Google+Sans:wght@400;500;600;700&family=Great+Vibes&family=Inter:wght@400;500;600;700&family=Montserrat:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700&family=Roboto:wght@400;500;700&family=Sacramento&family=Space+Grotesk:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Google Sans"', '"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef4ff',
+              100: '#dbe8ff',
+              200: '#bfd6ff',
+              500: '#1a73e8',
+              600: '#1557b0',
+              700: '#11448d',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- LZ-String for compact #data= shareable link compression -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
+  <!-- jsPDF for exact-resolution client-side PDF export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <style>
+    body {
+      font-family: "Google Sans", "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
+    }
+
+    /* Subtle Material-inspired dot grid behind certificate canvas */
+    .canvas-stage {
+      background-color: #f1f5f9;
+      background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+
+    /* Ruled paper subtle baseline for signature pad */
+    .sig-pad-surface {
+      background-color: #ffffff;
+      background-image: linear-gradient(transparent 74%, rgba(26, 115, 232, 0.16) 75%, transparent 76%);
+      touch-action: none;
+    }
+
+    #certCanvas {
+      touch-action: none;
+    }
+
+    input[type="range"] {
+      accent-color: #1a73e8;
+    }
+
+    .studio-scroll::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    .studio-scroll::-webkit-scrollbar-track {
+      background: #e2e8f0;
+      border-radius: 999px;
+    }
+    .studio-scroll::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- Toast Notification Stack (Replaces alert/confirm) -->
+  <div
+    id="toastContainer"
+    class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none max-w-md w-[calc(100vw-2.5rem)]"
+    aria-live="polite"
+  ></div>
+
+  <!-- ==================== TOP PRIVACY & TRUST RIBBON ==================== -->
+  <div class="bg-slate-900 text-slate-100 text-[11px] sm:text-xs py-2 px-4 border-b border-slate-800">
+    <div class="max-w-[1460px] mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <span class="inline-flex items-center gap-1.5 font-medium text-emerald-300">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+          100% Free
+        </span>
+        <span class="inline-flex items-center gap-1.5 font-medium text-sky-300">
+          <span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
+          No Sign-Up / No Login
+        </span>
+        <span class="inline-flex items-center gap-1.5 font-medium text-amber-300">
+          <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+          Zero Tracking
+        </span>
+        <span class="inline-flex items-center gap-1.5 font-medium text-violet-300">
+          <span class="w-1.5 h-1.5 rounded-full bg-violet-400"></span>
+          100% Local in Browser
+        </span>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <button
+          id="btnOpenLegalTop"
+          type="button"
+          class="text-slate-300 hover:text-white underline decoration-slate-600 underline-offset-2 transition"
+        >
+          Font &amp; Legal Notice
+        </button>
+        <button
+          id="btnOpenSetupTop"
+          type="button"
+          class="text-slate-300 hover:text-white underline decoration-slate-600 underline-offset-2 transition"
+        >
+          Localhost &amp; GitHub Setup
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN NAVIGATION HEADER ==================== -->
+  <header class="bg-white/95 backdrop-blur border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-[1460px] mx-auto px-4 sm:px-6 min-h-[64px] py-2 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand Identity -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-brand-500 text-white flex items-center justify-center shadow-sm shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">CertifyZero</h1>
+            <span
+              id="headerFontBadge"
+              class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-brand-50 text-brand-700 border border-brand-200"
+            >
+              <span class="w-1.5 h-1.5 rounded-full bg-brand-500"></span>
+              <span>Google Sans (Web)</span>
+            </span>
+            <span
+              id="storageSavedBadge"
+              class="hidden xl:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200"
+            >
+              Saved Locally
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-500 leading-tight">Zero-Backend Certificate Studio · Runs on Localhost &amp; GitHub Pages</p>
+        </div>
+      </div>
+
+      <!-- Header Right Controls -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <!-- View Code on GitHub Button (Always Visible) -->
+        <button
+          id="btnHeaderGitHub"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 shadow-sm transition"
+          title="View or configure open-source GitHub repository"
+        >
+          <svg class="w-4 h-4 fill-current text-slate-800" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" />
+          </svg>
+          <span class="hidden sm:inline">View Code on GitHub</span>
+          <span class="sm:hidden">GitHub</span>
+        </button>
+
+        <!-- Creator Mode Actions -->
+        <div id="creatorHeaderActions" class="flex items-center gap-2">
+          <button
+            id="btnPreviewFriend"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+            </svg>
+            <span class="hidden sm:inline">Preview Friend View</span>
+            <span class="sm:hidden">Preview</span>
+          </button>
+
+          <button
+            id="btnHeaderCopyLink"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-brand-500 hover:bg-brand-600 shadow-sm transition"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+            </svg>
+            <span>Copy Shareable Link</span>
+          </button>
+        </div>
+
+        <!-- Recipient Mode Actions -->
+        <div id="recipientHeaderActions" class="hidden flex items-center gap-2">
+          <button
+            id="btnBackToEditor"
+            type="button"
+            class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 transition"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11 17l-5-5m0 0l5-5m-5 5h12" />
+            </svg>
+            <span>Back to Studio</span>
+          </button>
+
+          <button
+            id="btnCreateOwn"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition"
+          >
+            Create Your Own
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN APPLICATION WORKSPACE ==================== -->
+  <main class="flex-1 max-w-[1460px] w-full mx-auto px-4 sm:px-6 py-5 sm:py-6">
+
+    <!-- ==================== CREATOR STUDIO VIEW ==================== -->
+    <div id="creatorView" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- LEFT SIDEBAR (Tabbed Studio: Design | Signature | Last Entries) -->
+      <aside class="lg:col-span-4 space-y-4 order-2 lg:order-1">
+
+        <!-- Smooth Sidebar Navigation Tabs -->
+        <div class="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm grid grid-cols-3 gap-1">
+          <button
+            type="button"
+            data-tab="studio"
+            class="sidebar-tab py-2 px-2.5 rounded-xl text-xs font-semibold transition flex items-center justify-center gap-1.5 bg-brand-500 text-white shadow-sm"
+          >
+            <span>Studio</span>
+          </button>
+          <button
+            type="button"
+            data-tab="signature"
+            class="sidebar-tab py-2 px-2.5 rounded-xl text-xs font-semibold transition flex items-center justify-center gap-1.5 text-slate-600 hover:bg-slate-100"
+          >
+            <span>Signature</span>
+          </button>
+          <button
+            type="button"
+            data-tab="history"
+            class="sidebar-tab py-2 px-2.5 rounded-xl text-xs font-semibold transition flex items-center justify-center gap-1.5 text-slate-600 hover:bg-slate-100"
+          >
+            <span>Last Entries</span>
+            <span id="historyCountPill" class="px-1.5 py-0.5 rounded-full text-[10px] bg-slate-200 text-slate-700 font-bold">0</span>
+          </button>
+        </div>
+
+        <!-- QUICK LAST-ENTRY ACTION BAR (Always Handy in Workflow) -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <button
+              id="btnQuickLoadLast"
+              type="button"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold bg-brand-50 hover:bg-brand-100 text-brand-700 transition"
+              title="Restore your most recent saved certificate entry"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
+              </svg>
+              Load Last Entry
+            </button>
+            <button
+              id="btnQuickCopyLast"
+              type="button"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
+              title="Copy details of the last certificate entry"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2" />
+              </svg>
+              Copy Last
+            </button>
+          </div>
+          <button
+            id="btnSaveSnapshotNow"
+            type="button"
+            class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition shrink-0"
+            title="Save current field values into Last Entries"
+          >
+            + Save Entry
+          </button>
+        </div>
+
+        <!-- ==================== TAB 1: STUDIO ==================== -->
+        <div id="tabPanel-studio" class="space-y-4">
+
+          <!-- CARD 1: TEMPLATE PRESETS & CERTIFICATE IMAGE -->
+          <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3.5">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-sm font-bold text-slate-900">1. Certificate &amp; Presets</h2>
+              <span id="sidebarResBadge" class="text-[11px] font-mono text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">1920×1357</span>
+            </div>
+
+            <!-- Template Presets -->
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-[11px] font-semibold text-slate-600">Built-in Template Presets</span>
+                <button
+                  id="btnUseBuiltInBg"
+                  type="button"
+                  class="hidden text-[11px] font-semibold text-brand-600 hover:underline"
+                >
+                  Switch back to Template
+                </button>
+              </div>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button
+                  type="button"
+                  data-preset="gsa"
+                  class="preset-btn py-2 px-2 rounded-xl border text-[11px] font-semibold transition text-center bg-brand-50 border-brand-500 text-brand-700"
+                >
+                  GSA Participation
+                </button>
+                <button
+                  type="button"
+                  data-preset="hackathon"
+                  class="preset-btn py-2 px-2 rounded-xl border text-[11px] font-semibold transition text-center bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+                >
+                  Hackathon / Tech
+                </button>
+                <button
+                  type="button"
+                  data-preset="minimal"
+                  class="preset-btn py-2 px-2 rounded-xl border text-[11px] font-semibold transition text-center bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+                >
+                  Clean Minimal
+                </button>
+              </div>
+            </div>
+
+            <!-- Primary Local Upload (Persisted in IndexedDB) -->
+            <label
+              for="certImageUpload"
+              class="flex items-center gap-3 p-3 rounded-xl border-2 border-dashed border-slate-300 hover:border-brand-500 bg-slate-50 hover:bg-brand-50/30 cursor-pointer transition"
+            >
+              <div class="w-9 h-9 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-brand-600 shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div id="certUploadLabel" class="text-xs font-semibold text-slate-800 truncate">Upload Certificate JPG / PNG</div>
+                <div class="text-[11px] text-slate-500 truncate">Saved locally in browser · Auto-loads ./certificate.jpg on host</div>
+              </div>
+              <input id="certImageUpload" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" />
+            </label>
+
+            <!-- Custom Font (.ttf/.otf/.woff2) Upload -->
+            <label
+              for="fontFileUpload"
+              class="flex items-center gap-3 p-2.5 rounded-xl border border-slate-200 hover:border-brand-500 bg-white cursor-pointer transition"
+            >
+              <div class="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center text-slate-700 font-bold text-xs shrink-0">
+                Aa
+              </div>
+              <div class="min-w-0 flex-1">
+                <div id="fontUploadLabel" class="text-xs font-semibold text-slate-800 truncate">Upload Custom Font (.ttf / .woff2)</div>
+                <div class="text-[11px] text-slate-500 truncate">Optional · Auto-loads ./GoogleSans-Bold.ttf if present</div>
+              </div>
+              <input id="fontFileUpload" type="file" accept=".ttf,.otf,.woff2,.woff" class="hidden" />
+            </label>
+
+            <!-- Optional Collapsible: Advanced Google Drive / Image URL (No Nagging) -->
+            <details class="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+              <summary class="text-xs font-semibold text-slate-700 cursor-pointer select-none flex items-center justify-between">
+                <span>Advanced: Google Drive / Image URL</span>
+                <span class="text-[10px] font-medium text-slate-400">Optional</span>
+              </summary>
+              <div class="mt-3 space-y-2.5">
+                <p class="text-[11px] text-slate-500 leading-relaxed">
+                  Paste a Google Drive link (e.g. <code class="bg-slate-200/70 px-1 rounded">drive.google.com/file/d/ID/view</code> or <code class="bg-slate-200/70 px-1 rounded">open?id=ID</code>) or hosted path like <code class="bg-slate-200/70 px-1 rounded">./certificate.jpg</code>.
+                </p>
+                <div class="flex gap-2">
+                  <input
+                    id="hostedImagePathInput"
+                    type="text"
+                    placeholder="Paste Drive link or ./certificate.jpg"
+                    class="flex-1 min-w-0 px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500"
+                  />
+                  <button
+                    id="btnLoadHostedImage"
+                    type="button"
+                    class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white transition shrink-0"
+                  >
+                    Load
+                  </button>
+                </div>
+                <div id="driveConvertedHint" class="hidden text-[11px] text-brand-700 bg-brand-50 border border-brand-100 rounded-lg px-2.5 py-1.5 break-all"></div>
+                <div id="hostedImageStatus" class="text-[11px] text-slate-500"></div>
+                <div id="driveCorsWarning" class="hidden p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 leading-relaxed">
+                  <strong>Heads up on Google Drive CORS:</strong> Drive sometimes blocks browser canvas PNG/PDF export across domains. For 100% reliability on every friend's device, place <code class="bg-amber-100 px-1 rounded">certificate.jpg</code> beside <code class="bg-amber-100 px-1 rounded">index.html</code> in your GitHub/Vercel folder.
+                </div>
+              </div>
+            </details>
+          </section>
+
+          <!-- CARD 2: QUICK ADD PRE-DEFAULT FIELDS & FIELD INSPECTOR -->
+          <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-sm font-bold text-slate-900">2. Fields &amp; Typography</h2>
+              <button
+                id="btnAddCustomField"
+                type="button"
+                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-semibold bg-brand-50 text-brand-700 hover:bg-brand-100 transition"
+              >
+                + Blank Field
+              </button>
+            </div>
+
+            <!-- One-Click Quick Add Pre-Default Field Chips -->
+            <div>
+              <div class="text-[11px] font-semibold text-slate-500 mb-1.5">Quick Add Pre-Default Fields</div>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" data-quick-field="name" class="quick-field-chip px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-700 transition">+ Participant Name</button>
+                <button type="button" data-quick-field="date" class="quick-field-chip px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-700 transition">+ Date</button>
+                <button type="button" data-quick-field="signature" class="quick-field-chip px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-700 transition">+ Signature</button>
+                <button type="button" data-quick-field="event" class="quick-field-chip px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-700 transition">+ Event / Course</button>
+                <button type="button" data-quick-field="college" class="quick-field-chip px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-700 transition">+ College / Institution</button>
+                <button type="button" data-quick-field="role" class="quick-field-chip px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-700 transition">+ Role / Award</button>
+                <button type="button" data-quick-field="certid" class="quick-field-chip px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-700 transition">+ Certificate ID</button>
+              </div>
+            </div>
+
+            <!-- Active Fields List -->
+            <div>
+              <div class="text-[11px] font-semibold text-slate-500 mb-1.5">Active Fields on Certificate</div>
+              <div id="fieldList" class="flex flex-wrap gap-1.5"></div>
+            </div>
+
+            <!-- Selected Field Inspector -->
+            <div id="fieldEditor" class="pt-3 border-t border-slate-100 space-y-3.5">
+
+              <!-- Organizer Lock Toggle -->
+              <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
+                    <span id="lockIconPreview">🔓</span>
+                    <span id="lockStatusTitle">Editable by Recipient</span>
+                  </div>
+                  <div id="lockStatusDesc" class="text-[11px] text-slate-500">Friends can type their own value in Friend View</div>
+                </div>
+                <input id="editLocked" type="checkbox" class="sr-only peer" />
+                <div class="w-10 h-6 bg-emerald-500 peer-checked:bg-slate-600 rounded-full relative transition shrink-0 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-5 after:h-5 after:bg-white after:rounded-full after:shadow after:transition-all peer-checked:after:translate-x-4"></div>
+              </label>
+
+              <!-- Label & Value -->
+              <div class="grid grid-cols-1 gap-2.5">
+                <div>
+                  <label class="block text-[11px] font-medium text-slate-600 mb-1">Field Label</label>
+                  <input
+                    id="editLabel"
+                    type="text"
+                    class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500"
+                  />
+                </div>
+
+                <!-- Text Value Row (hidden for pure image signature) -->
+                <div id="textValueRow">
+                  <div class="flex items-center justify-between mb-1">
+                    <label id="editValueLabel" class="text-[11px] font-medium text-slate-600">Sample / Value Text</label>
+                    <button
+                      id="btnGenerateCertId"
+                      type="button"
+                      class="hidden text-[11px] font-semibold text-brand-600 hover:underline"
+                    >
+                      Generate GSA-2026-XXXX
+                    </button>
+                  </div>
+                  <input
+                    id="editValue"
+                    type="text"
+                    class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500"
+                  />
+                </div>
+              </div>
+
+              <!-- Signature Image Quick Notice (when selected field is drawn/uploaded signature PNG) -->
+              <div id="sigImageShortcutNote" class="hidden p-3 rounded-xl bg-brand-50 border border-brand-100 text-xs text-brand-800 flex items-center justify-between gap-2">
+                <span>This field uses a Signature PNG overlay.</span>
+                <button
+                  id="btnJumpToSigTab"
+                  type="button"
+                  class="px-2.5 py-1 rounded-lg bg-brand-500 text-white text-[11px] font-semibold shrink-0 hover:bg-brand-600"
+                >
+                  Open Signature Pad
+                </button>
+              </div>
+
+              <!-- Typography Controls (for text fields) -->
+              <div id="textStyleControls" class="space-y-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Font Family</label>
+                    <select
+                      id="editFont"
+                      class="w-full px-2.5 py-2 text-xs rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500"
+                    >
+                      <optgroup label="Google &amp; GSA">
+                        <option value="Google Sans">Google Sans (GSA Recommended)</option>
+                        <option value="UploadedCustomFont">Custom Uploaded Font (.ttf)</option>
+                      </optgroup>
+                      <optgroup label="Open-Source Sans &amp; Serif">
+                        <option value="Plus Jakarta Sans">Plus Jakarta Sans</option>
+                        <option value="Inter">Inter</option>
+                        <option value="Poppins">Poppins</option>
+                        <option value="Montserrat">Montserrat</option>
+                        <option value="Roboto">Roboto</option>
+                        <option value="Space Grotesk">Space Grotesk</option>
+                        <option value="Playfair Display">Playfair Display</option>
+                      </optgroup>
+                      <optgroup label="Handwritten Signatures">
+                        <option value="Great Vibes">Great Vibes (Calligraphy)</option>
+                        <option value="Dancing Script">Dancing Script</option>
+                        <option value="Alex Brush">Alex Brush</option>
+                        <option value="Sacramento">Sacramento</option>
+                        <option value="Allura">Allura</option>
+                        <option value="Caveat">Caveat (Handwritten)</option>
+                      </optgroup>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Weight</label>
+                    <select
+                      id="editWeight"
+                      class="w-full px-2.5 py-2 text-xs rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500"
+                    >
+                      <option value="400">400 — Regular</option>
+                      <option value="500">500 — Medium</option>
+                      <option value="600">600 — SemiBold</option>
+                      <option value="700">700 — Bold</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- Font Size -->
+                <div>
+                  <div class="flex items-center justify-between mb-1">
+                    <label class="text-[11px] font-medium text-slate-600">Font Size</label>
+                    <span class="text-[10px] text-slate-400">Scaled to 1920px base</span>
+                  </div>
+                  <div class="flex items-center gap-2.5">
+                    <input id="editSizeRange" type="range" min="16" max="180" step="1" class="flex-1" />
+                    <input
+                      id="editSizeNum"
+                      type="number"
+                      min="12"
+                      max="280"
+                      class="w-16 px-2 py-1.5 text-xs text-center rounded-xl border border-slate-300"
+                    />
+                  </div>
+                </div>
+
+                <!-- Color + Alignment -->
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Color</label>
+                    <div class="flex items-center gap-2 px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white">
+                      <input id="editColor" type="color" class="w-6 h-6 rounded cursor-pointer border-0 bg-transparent p-0" />
+                      <span id="editColorHex" class="text-xs font-mono text-slate-600 uppercase">#202124</span>
+                    </div>
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Alignment</label>
+                    <div class="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-xl">
+                      <button type="button" data-align="left" class="align-btn py-1 rounded-lg text-xs font-semibold">L</button>
+                      <button type="button" data-align="center" class="align-btn py-1 rounded-lg text-xs font-semibold">C</button>
+                      <button type="button" data-align="right" class="align-btn py-1 rounded-lg text-xs font-semibold">R</button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Auto-Shrink Max Width -->
+                <div class="p-3 rounded-xl bg-brand-50/50 border border-brand-100 space-y-2">
+                  <label class="flex items-center justify-between gap-2 cursor-pointer">
+                    <div>
+                      <div class="text-xs font-semibold text-slate-800">Auto-shrink long text</div>
+                      <div class="text-[11px] text-slate-500">Keeps long names cleanly inside borders</div>
+                    </div>
+                    <input id="editAutoShrink" type="checkbox" class="w-4 h-4 rounded accent-brand-500" />
+                  </label>
+                  <div id="maxWidthControlWrap">
+                    <div class="flex items-center justify-between text-[11px] mb-1">
+                      <span class="text-slate-600">Max Width</span>
+                      <span id="editMaxWidthVal" class="font-mono font-semibold text-brand-700">72%</span>
+                    </div>
+                    <input id="editMaxWidthRange" type="range" min="20" max="92" step="1" class="w-full" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- Fine X/Y Nudge Controls & Delete -->
+              <div class="pt-2.5 border-t border-slate-100 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[11px] font-semibold text-slate-600">Fine Position Nudge</span>
+                  <span id="coordReadout" class="text-[11px] font-mono text-slate-400">50.0%, 52.0%</span>
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-1">
+                    <button type="button" data-nudge="left" class="nudge-btn w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center" title="Nudge Left">←</button>
+                    <button type="button" data-nudge="up" class="nudge-btn w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center" title="Nudge Up">↑</button>
+                    <button type="button" data-nudge="down" class="nudge-btn w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center" title="Nudge Down">↓</button>
+                    <button type="button" data-nudge="right" class="nudge-btn w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center" title="Nudge Right">→</button>
+                    <button id="btnCenterX" type="button" class="px-2.5 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-[11px] ml-1">Center X</button>
+                  </div>
+
+                  <button
+                    id="btnDeleteField"
+                    type="button"
+                    class="inline-flex items-center gap-1 px-2.5 h-8 rounded-lg text-[11px] font-semibold text-red-600 hover:bg-red-50 transition"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div id="noFieldSelectedMsg" class="hidden py-6 text-center text-xs text-slate-400">
+              Click any quick-add chip above to place fields on your certificate.
+            </div>
+          </section>
+
+          <!-- CARD 3: SHARE LINK & OPEN-SOURCE SETTINGS -->
+          <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-bold text-slate-900">3. Share Link &amp; GitHub Verify</h2>
+              <button
+                id="btnResetWorkspace"
+                type="button"
+                class="text-[11px] font-medium text-slate-400 hover:text-red-600 transition"
+              >
+                Reset Local Data
+              </button>
+            </div>
+
+            <p class="text-xs text-slate-500 leading-relaxed">
+              Packs your layout, fonts, locked values, and optional GitHub link into a zero-backend <code class="bg-slate-100 px-1 rounded text-[11px]">#data=</code> URL.
+            </p>
+
+            <button
+              id="btnSidebarCopyLink"
+              type="button"
+              class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-brand-500 hover:bg-brand-600 shadow-sm transition"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+              </svg>
+              Copy Shareable Link
+            </button>
+
+            <div id="shareLinkBox" class="hidden space-y-2">
+              <div class="flex gap-2">
+                <input
+                  id="shareLinkInput"
+                  type="text"
+                  readonly
+                  class="flex-1 min-w-0 px-3 py-2 text-[11px] font-mono bg-slate-50 border border-slate-300 rounded-xl text-slate-700"
+                />
+                <button
+                  id="btnCopyAgain"
+                  type="button"
+                  class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 shrink-0"
+                >
+                  Copy
+                </button>
+              </div>
+              <p id="shareLocalHint" class="hidden text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-2.5 leading-relaxed">
+                Tip: Because you uploaded a local image from your PC, put <code class="bg-amber-100 px-1 rounded">certificate.jpg</code> beside <code class="bg-amber-100 px-1 rounded">index.html</code> when publishing to GitHub Pages/Vercel so friends load your exact design.
+              </p>
+            </div>
+          </section>
+        </div>
+
+        <!-- ==================== TAB 2: REALISTIC SIGNATURE STUDIO ==================== -->
+        <div id="tabPanel-signature" class="hidden space-y-4">
+          <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">Realistic Signature Studio</h2>
+                <p class="text-[11px] text-slate-500">Make your signature look like real ink on paper</p>
+              </div>
+              <button
+                id="btnEnsureSigField"
+                type="button"
+                class="hidden px-2.5 py-1.5 rounded-xl text-[11px] font-semibold bg-brand-50 text-brand-700 hover:bg-brand-100"
+              >
+                + Add Signature
+              </button>
+            </div>
+
+            <!-- 3 Signature Mode Selector -->
+            <div class="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-xl">
+              <button type="button" data-sig-mode="script" class="sig-mode-btn py-2 px-2 rounded-lg text-[11px] font-semibold bg-white text-slate-900 shadow-sm transition">
+                Handwritten Font
+              </button>
+              <button type="button" data-sig-mode="draw" class="sig-mode-btn py-2 px-2 rounded-lg text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition">
+                Draw Pad
+              </button>
+              <button type="button" data-sig-mode="upload" class="sig-mode-btn py-2 px-2 rounded-lg text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition">
+                Upload PNG
+              </button>
+            </div>
+
+            <!-- MODE A: HANDWRITTEN SCRIPT FONTS -->
+            <div id="sigMode-script" class="space-y-3.5">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Signature Text (Name)</label>
+                <input
+                  id="sigScriptText"
+                  type="text"
+                  placeholder="e.g. Prabhnoor Singh"
+                  class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500"
+                />
+              </div>
+
+              <!-- Live Preview Strip of Script Fonts -->
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1.5">Choose Calligraphic Style</label>
+                <div id="sigFontCards" class="grid grid-cols-2 gap-2"></div>
+              </div>
+
+              <!-- Authentic Pen Ink Presets -->
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1.5">Authentic Pen Ink Color</label>
+                <div class="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    data-ink="#1a365d"
+                    class="ink-preset-btn flex items-center gap-2 p-2 rounded-xl border border-slate-200 hover:border-brand-500 bg-white text-left transition"
+                  >
+                    <span class="w-4 h-4 rounded-full shrink-0 border border-slate-300" style="background:#1a365d;"></span>
+                    <span class="text-[11px] font-medium text-slate-700 leading-tight">Fountain Blue</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-ink="#1e3a8a"
+                    class="ink-preset-btn flex items-center gap-2 p-2 rounded-xl border border-slate-200 hover:border-brand-500 bg-white text-left transition"
+                  >
+                    <span class="w-4 h-4 rounded-full shrink-0 border border-slate-300" style="background:#1e3a8a;"></span>
+                    <span class="text-[11px] font-medium text-slate-700 leading-tight">Deep Indigo</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-ink="#111827"
+                    class="ink-preset-btn flex items-center gap-2 p-2 rounded-xl border border-slate-200 hover:border-brand-500 bg-white text-left transition"
+                  >
+                    <span class="w-4 h-4 rounded-full shrink-0 border border-slate-300" style="background:#111827;"></span>
+                    <span class="text-[11px] font-medium text-slate-700 leading-tight">Classic Ink</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Natural Hand Slant & Size -->
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <div class="flex items-center justify-between text-[11px] mb-1">
+                    <span class="font-medium text-slate-600">Pen Slant</span>
+                    <span id="sigTiltVal" class="font-mono text-slate-500">-3°</span>
+                  </div>
+                  <input id="sigTiltRange" type="range" min="-12" max="8" step="1" value="-3" class="w-full" />
+                </div>
+                <div>
+                  <div class="flex items-center justify-between text-[11px] mb-1">
+                    <span class="font-medium text-slate-600">Sign Size</span>
+                    <span id="sigScriptSizeVal" class="font-mono text-slate-500">68 px</span>
+                  </div>
+                  <input id="sigScriptSizeRange" type="range" min="32" max="140" step="1" value="68" class="w-full" />
+                </div>
+              </div>
+            </div>
+
+            <!-- MODE B: INTERACTIVE DRAW SIGNATURE PAD -->
+            <div id="sigMode-draw" class="hidden space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[11px] font-semibold text-slate-600">Ink:</span>
+                  <button type="button" data-pad-ink="#1a365d" class="pad-ink-btn w-6 h-6 rounded-full ring-2 ring-offset-1 ring-brand-500" style="background:#1a365d;" title="Fountain Pen Blue"></button>
+                  <button type="button" data-pad-ink="#1e3a8a" class="pad-ink-btn w-6 h-6 rounded-full border border-slate-300" style="background:#1e3a8a;" title="Deep Indigo"></button>
+                  <button type="button" data-pad-ink="#111827" class="pad-ink-btn w-6 h-6 rounded-full border border-slate-300" style="background:#111827;" title="Classic Black Ink"></button>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="text-[11px] text-slate-500">Width</span>
+                  <input id="padStrokeWidth" type="range" min="1.5" max="7" step="0.5" value="3.2" class="w-20" />
+                </div>
+              </div>
+
+              <!-- HTML5 Drawing Canvas -->
+              <div class="rounded-xl border-2 border-slate-300 overflow-hidden shadow-inner">
+                <canvas
+                  id="sigPadCanvas"
+                  width="640"
+                  height="240"
+                  class="sig-pad-surface w-full h-44 block cursor-crosshair"
+                ></canvas>
+              </div>
+              <p class="text-[11px] text-slate-400 text-center">Draw naturally with mouse, trackpad, or finger</p>
+
+              <div class="grid grid-cols-2 gap-2">
+                <button
+                  id="btnClearSigPad"
+                  type="button"
+                  class="py-2 px-3 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
+                >
+                  Clear Pad
+                </button>
+                <button
+                  id="btnApplyDrawnSig"
+                  type="button"
+                  class="py-2 px-3 rounded-xl text-xs font-semibold bg-brand-500 hover:bg-brand-600 text-white shadow-sm transition"
+                >
+                  Apply to Certificate
+                </button>
+              </div>
+
+              <!-- Scale Slider for Drawn/Uploaded PNG -->
+              <div class="pt-2 border-t border-slate-100">
+                <div class="flex items-center justify-between text-[11px] mb-1">
+                  <span class="font-medium text-slate-600">Signature Scale on Certificate</span>
+                  <span id="sigDrawHeightVal" class="font-mono text-slate-600">110 px</span>
+                </div>
+                <input id="sigDrawHeightRange" type="range" min="40" max="260" step="2" value="110" class="w-full" />
+              </div>
+            </div>
+
+            <!-- MODE C: UPLOAD TRANSPARENT PNG SIGNATURE -->
+            <div id="sigMode-upload" class="hidden space-y-3">
+              <label
+                for="signaturePngUpload"
+                class="flex flex-col items-center justify-center gap-2 p-5 rounded-xl border-2 border-dashed border-slate-300 hover:border-brand-500 bg-slate-50 hover:bg-brand-50/30 cursor-pointer transition text-center"
+              >
+                <svg class="w-6 h-6 text-brand-500" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                </svg>
+                <span id="sigUploadLabel" class="text-xs font-semibold text-slate-800">Upload Transparent Signature PNG</span>
+                <span class="text-[11px] text-slate-500">Saved automatically in browser IndexedDB</span>
+                <input id="signaturePngUpload" type="file" accept="image/png,image/webp" class="hidden" />
+              </label>
+
+              <div>
+                <div class="flex items-center justify-between text-[11px] mb-1">
+                  <span class="font-medium text-slate-600">PNG Signature Height</span>
+                  <span id="sigUploadHeightVal" class="font-mono text-slate-600">110 px</span>
+                </div>
+                <input id="sigUploadHeightRange" type="range" min="40" max="260" step="2" value="110" class="w-full" />
+              </div>
+
+              <div class="pt-1">
+                <label class="block text-[11px] font-medium text-slate-600 mb-1">Optional Hosted PNG Path (for share links)</label>
+                <div class="flex gap-2">
+                  <input
+                    id="sigHostedUrlInput"
+                    type="text"
+                    placeholder="./signature.png"
+                    class="flex-1 min-w-0 px-3 py-1.5 text-xs rounded-xl border border-slate-300"
+                  />
+                  <button
+                    id="btnLoadSigHostedUrl"
+                    type="button"
+                    class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800"
+                  >
+                    Load
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- ==================== TAB 3: LAST ENTRIES HISTORY ==================== -->
+        <div id="tabPanel-history" class="hidden space-y-4">
+          <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3.5">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">Last Entries History</h2>
+                <p class="text-[11px] text-slate-500">Auto-saved on every PNG/PDF download (up to 50)</p>
+              </div>
+            </div>
+
+            <!-- Export CSV & Clear Controls -->
+            <div class="flex items-center gap-2">
+              <button
+                id="btnExportHistoryCsv"
+                type="button"
+                class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white transition"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                Export CSV
+              </button>
+              <button
+                id="btnClearAllHistory"
+                type="button"
+                class="px-3 py-2 rounded-xl text-xs font-semibold text-red-600 bg-red-50 hover:bg-red-100 transition"
+              >
+                Clear All
+              </button>
+            </div>
+
+            <!-- History List Container -->
+            <div id="historyList" class="space-y-2.5 max-h-[54vh] overflow-y-auto studio-scroll pr-1"></div>
+
+            <div id="emptyHistoryMsg" class="py-8 text-center text-xs text-slate-400 space-y-1">
+              <p class="font-medium text-slate-500">No entries saved yet</p>
+              <p>Download a certificate or click <strong>+ Save Entry</strong> to track recipients here.</p>
+            </div>
+          </section>
+        </div>
+
+      </aside>
+
+      <!-- RIGHT STUDIO AREA: INTERACTIVE HIGH-RES CANVAS -->
+      <section class="lg:col-span-8 space-y-4 order-1 lg:order-2 lg:sticky lg:top-20">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <!-- Studio Canvas Toolbar -->
+          <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2 text-xs text-slate-600">
+              <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+              <span class="font-medium">Drag fields or use arrow keys</span>
+              <span class="hidden sm:inline text-slate-300">|</span>
+              <span id="canvasDimInfo" class="hidden sm:inline font-mono text-[11px] text-slate-400">1920 × 1357 px</span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <!-- Zoom Controls -->
+              <div class="inline-flex items-center bg-slate-100 rounded-xl p-0.5">
+                <button id="btnZoomOut" type="button" class="px-2 py-1 rounded-lg text-xs font-bold text-slate-600 hover:bg-white hover:text-slate-900 transition" title="Zoom Out">−</button>
+                <span id="zoomLabel" class="px-2 text-[11px] font-mono font-semibold text-slate-700 min-w-[44px] text-center">Fit</span>
+                <button id="btnZoomIn" type="button" class="px-2 py-1 rounded-lg text-xs font-bold text-slate-600 hover:bg-white hover:text-slate-900 transition" title="Zoom In">+</button>
+                <button id="btnZoomReset" type="button" class="px-2 py-1 rounded-lg text-[11px] font-medium text-slate-500 hover:bg-white hover:text-slate-900 transition">Reset</button>
+              </div>
+
+              <!-- Organizer Direct Exports -->
+              <button
+                id="btnCreatorDownloadPng"
+                type="button"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-brand-500 hover:bg-brand-600 shadow-sm transition"
+              >
+                PNG
+              </button>
+              <button
+                id="btnCreatorDownloadPdf"
+                type="button"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition"
+              >
+                PDF
+              </button>
+            </div>
+          </div>
+
+          <!-- Canvas Viewport -->
+          <div id="canvasViewport" class="canvas-stage studio-scroll p-3 sm:p-6 overflow-auto max-h-[75vh] flex items-center justify-center">
+            <canvas
+              id="certCanvas"
+              class="w-full h-auto max-h-[68vh] object-contain rounded-lg shadow-xl bg-white cursor-grab active:cursor-grabbing transition-[width] duration-150"
+            ></canvas>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== FRIEND / RECIPIENT PORTAL VIEW ==================== -->
+    <div id="recipientView" class="hidden max-w-5xl mx-auto">
+      <div class="text-center mb-6 sm:mb-7 space-y-2.5">
+        <!-- Recipient Privacy & Trust Badges -->
+        <div class="flex flex-wrap items-center justify-center gap-2">
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold">
+            ✓ 100% Free
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-50 text-brand-700 border border-brand-200 text-[11px] font-semibold">
+            ✓ No Sign-Up / No Login
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-semibold">
+            ✓ Zero Tracking
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-50 text-violet-700 border border-violet-200 text-[11px] font-semibold">
+            ✓ 100% Local in Browser
+          </span>
+        </div>
+
+        <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">Download Your Certificate</h2>
+        <p class="text-sm text-slate-500 max-w-lg mx-auto">
+          Type your details below to preview live and export a print-ready PNG or PDF directly on your device.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Recipient Form Card (Unlocked Fields Only) -->
+        <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-5">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-slate-900">Your Details</h3>
+            <span class="text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+              Instant Export
+            </span>
+          </div>
+
+          <div id="recipientFormFields" class="space-y-4"></div>
+
+          <div id="recipientNoEditableMsg" class="hidden p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
+            All details on this certificate have been finalized by the organizer. Download your copy below.
+          </div>
+
+          <div class="pt-3 border-t border-slate-100 space-y-2.5">
+            <button
+              id="btnRecipientDownloadPng"
+              type="button"
+              class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-semibold text-white bg-brand-500 hover:bg-brand-600 shadow-sm transition"
+            >
+              Download High-Res PNG
+            </button>
+            <button
+              id="btnRecipientDownloadPdf"
+              type="button"
+              class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 transition"
+            >
+              Download PDF
+            </button>
+          </div>
+
+          <!-- Open-Source Code Verification Card -->
+          <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+            <span class="text-slate-500">Verify open-source code:</span>
+            <button
+              id="btnRecipientVerifyGitHub"
+              type="button"
+              class="font-semibold text-brand-600 hover:underline inline-flex items-center gap-1"
+            >
+              View on GitHub →
+            </button>
+          </div>
+        </div>
+
+        <!-- Recipient Live Preview Canvas -->
+        <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="canvas-stage p-3 sm:p-6 flex items-center justify-center">
+            <canvas
+              id="recipientCanvas"
+              class="w-full h-auto max-h-[72vh] object-contain rounded-lg shadow-xl bg-white"
+            ></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ==================== FOOTER ==================== -->
+  <footer class="py-4 px-4 bg-white border-t border-slate-200 mt-auto">
+    <div class="max-w-[1460px] mx-auto flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="font-semibold text-slate-700">CertifyZero</span>
+        <span>·</span>
+        <span>100% Free · No Sign-Up · Zero Tracking · Local Browser Storage</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-4">
+        <button id="btnFooterGitHub" type="button" class="font-medium text-slate-700 hover:text-brand-600 transition">
+          View Code on GitHub
+        </button>
+        <button id="btnFooterLegal" type="button" class="font-medium text-slate-700 hover:text-brand-600 transition">
+          Font &amp; Legal Notice
+        </button>
+        <button id="btnFooterSetup" type="button" class="font-medium text-slate-700 hover:text-brand-600 transition">
+          Localhost &amp; GitHub Setup
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==================== MODAL 1: GOOGLE SANS & GSA LEGAL NOTICE ==================== -->
+  <div id="legalModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-xl w-full overflow-hidden max-h-[90vh] flex flex-col">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center font-bold text-sm">§</div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Google Sans &amp; Brand Usage Legal Notice</h3>
+            <p class="text-[11px] text-slate-500">Font Licensing &amp; Google Student Ambassador (GSA) Guidelines</p>
+          </div>
+        </div>
+        <button id="btnCloseLegalModal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">✕</button>
+      </div>
+
+      <div class="p-6 space-y-4 overflow-y-auto text-xs sm:text-sm text-slate-600 leading-relaxed">
+        <!-- Part 1: Font License -->
+        <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-1">
+          <div class="font-bold text-emerald-900 flex items-center gap-1.5">
+            <span>1. Font License — SIL Open Font License (OFL) 1.1</span>
+          </div>
+          <p class="text-xs text-emerald-900/90">
+            <strong>Google Sans</strong> was released under the <strong>SIL Open Font License (OFL) 1.1</strong>, which permits free personal, educational, and commercial use in certificates, graphics, and documents. Under OFL 1.1, the font files themselves cannot be sold standalone, and modified versions cannot use reserved font names.
+          </p>
+        </div>
+
+        <!-- Part 2: Brand & GSA Restriction -->
+        <div class="p-3.5 rounded-xl bg-amber-50/80 border border-amber-200 space-y-1">
+          <div class="font-bold text-amber-950 flex items-center gap-1.5">
+            <span>2. Brand &amp; GSA Program Restriction</span>
+          </div>
+          <p class="text-xs text-amber-950/90">
+            Official <strong>Google trademarks, logos, and Google Student Ambassador (GSA) templates</strong> are restricted strictly to authorised GSA program activities. They must <strong>not</strong> be used to imply official Google endorsement or sponsorship for non-GSA, personal, or commercial events.
+          </p>
+        </div>
+
+        <!-- Usage Mode Selector -->
+        <div class="space-y-2">
+          <div class="text-xs font-bold text-slate-800">Select your certificate usage mode:</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <label class="flex items-start gap-2.5 p-3 rounded-xl border-2 border-brand-500 bg-brand-50/40 cursor-pointer transition legal-mode-card">
+              <input type="radio" name="legalUsageMode" value="gsa" checked class="mt-0.5 accent-brand-500" />
+              <div>
+                <div class="text-xs font-bold text-slate-900">Authorised GSA Event</div>
+                <div class="text-[11px] text-slate-500">Official campus workshop, trial, or student ambassador session.</div>
+              </div>
+            </label>
+            <label class="flex items-start gap-2.5 p-3 rounded-xl border-2 border-slate-200 hover:border-slate-300 bg-white cursor-pointer transition legal-mode-card">
+              <input type="radio" name="legalUsageMode" value="independent" class="mt-0.5 accent-brand-500" />
+              <div>
+                <div class="text-xs font-bold text-slate-900">Non-GSA / Independent Event</div>
+                <div class="text-[11px] text-slate-500">Use open font under OFL 1.1 without implying Google endorsement.</div>
+              </div>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2.5">
+        <button
+          id="btnSwitchToJakarta"
+          type="button"
+          class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 transition"
+        >
+          Switch to Free Alternative (Plus Jakarta Sans)
+        </button>
+        <button
+          id="btnAcceptGoogleSans"
+          type="button"
+          class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-white bg-brand-500 hover:bg-brand-600 shadow-sm transition"
+        >
+          I Understand &amp; Continue with Google Sans
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 2: GITHUB REPOSITORY CODE VERIFICATION ==================== -->
+  <div id="githubModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <svg class="w-5 h-5 fill-current text-slate-900" viewBox="0 0 24 24">
+            <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" />
+          </svg>
+          <h3 class="text-base font-bold text-slate-900">Open-Source GitHub Repository</h3>
+        </div>
+        <button id="btnCloseGitHubModal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">✕</button>
+      </div>
+
+      <div class="p-6 space-y-4 text-xs sm:text-sm text-slate-600">
+        <p class="leading-relaxed">
+          Link your public GitHub repository so students and friends can inspect the exact single-file code and verify there is <strong>no backend, no login, and zero tracking</strong>.
+        </p>
+
+        <div id="githubSavedLinkBox" class="hidden p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="text-[11px] font-semibold text-emerald-800">Saved Repository URL</div>
+            <div id="githubSavedLinkText" class="text-xs font-mono text-emerald-900 truncate"></div>
+          </div>
+          <a
+            id="githubOpenExternalBtn"
+            href="#"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shrink-0 transition"
+          >
+            Open Repo ↗
+          </a>
+        </div>
+
+        <div id="githubEditorSection" class="space-y-2">
+          <label for="githubRepoInput" class="block text-xs font-semibold text-slate-700">Your GitHub Repository URL</label>
+          <input
+            id="githubRepoInput"
+            type="url"
+            placeholder="https://github.com/your-username/certifyzero"
+            class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500"
+          />
+          <p class="text-[11px] text-slate-400">
+            Saved in your browser's <code class="bg-slate-100 px-1 rounded">localStorage</code> and automatically embedded into your shareable certificate links.
+          </p>
+        </div>
+      </div>
+
+      <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
+        <button id="btnCancelGitHubModal" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-200 transition">Close</button>
+        <button id="btnSaveGitHubRepo" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-brand-500 hover:bg-brand-600 shadow-sm transition">Save Repository URL</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 3: LOCALHOST & GITHUB SETUP GUIDE ==================== -->
+  <div id="setupModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-xl w-full overflow-hidden max-h-[90vh] flex flex-col">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Localhost &amp; GitHub Pages Setup</h3>
+          <p class="text-[11px] text-slate-500">Zero-backend 3-file folder structure for instant cross-device sharing</p>
+        </div>
+        <button id="btnCloseSetupModal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">✕</button>
+      </div>
+
+      <div class="p-6 space-y-4 overflow-y-auto text-xs sm:text-sm text-slate-600 leading-relaxed">
+        <div>
+          <div class="font-bold text-slate-900 mb-1.5">1. Put these 3 files in one folder:</div>
+          <pre class="bg-slate-900 text-slate-100 p-4 rounded-xl text-xs font-mono overflow-x-auto leading-relaxed">my-certificates/
+├── index.html             # This CertifyZero file
+├── certificate.jpg        # Your certificate background (auto-loaded!)
+└── GoogleSans-Bold.ttf    # Optional local TTF font (auto-loaded!)</pre>
+        </div>
+
+        <div>
+          <div class="font-bold text-slate-900 mb-1">2. Run locally on Localhost (Windows / Mac / Linux):</div>
+          <p class="text-xs text-slate-500 mb-1.5">Open a terminal in your folder (or use VS Code <strong>Live Server</strong>) and run:</p>
+          <div class="flex items-center gap-2">
+            <code class="flex-1 bg-slate-100 border border-slate-200 px-3 py-2 rounded-xl text-xs font-mono text-slate-800">python -m http.server 5500</code>
+            <button id="btnCopyLocalCmd" type="button" class="px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 shrink-0">Copy</button>
+          </div>
+          <p class="text-[11px] text-slate-500 mt-1">Then open <code class="bg-slate-100 px-1 rounded">http://localhost:5500</code> — all your edits, uploaded images, drawn signatures, and history auto-save in your browser.</p>
+        </div>
+
+        <div>
+          <div class="font-bold text-slate-900 mb-1">3. Publish Free on GitHub Pages or Vercel:</div>
+          <ul class="list-disc list-inside text-xs space-y-1 text-slate-600">
+            <li>Push the folder to a public GitHub repo (e.g. <code class="bg-slate-100 px-1 rounded">username/certifyzero</code>).</li>
+            <li>Enable <strong>Settings → Pages → Deploy from main branch</strong> (or import the repo in Vercel).</li>
+            <li>Add your GitHub repo URL via the <strong>View Code on GitHub</strong> button so recipients can audit the code.</li>
+            <li>Open your live HTTPS link, click <strong>Copy Shareable Link</strong>, and send it to friends!</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end">
+        <button id="btnDoneSetupModal" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-brand-500 hover:bg-brand-600">Got It</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 4: SAFE CONFIRMATION MODAL (No window.confirm) ==================== -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-sm w-full p-5 space-y-4">
+      <div>
+        <h3 id="confirmModalTitle" class="text-sm font-bold text-slate-900">Confirm Action</h3>
+        <p id="confirmModalBody" class="text-xs text-slate-500 mt-1 leading-relaxed"></p>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button id="btnConfirmCancel" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200">Cancel</button>
+        <button id="btnConfirmOk" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-red-600 hover:bg-red-700">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CORE APPLICATION SCRIPT ==================== -->
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // 1. CONSTANTS & STORAGE KEYS
+      // ============================================================
+      const BASE_WIDTH = 1920;
+      const BASE_HEIGHT = 1357;
+      const DEFAULT_HOSTED_IMAGE = './certificate.jpg';
+      const DEFAULT_HOSTED_FONT = './GoogleSans-Bold.ttf';
+
+      const LS_STATE_KEY = 'certifyzero_state_v3';
+      const LS_HISTORY_KEY = 'certifyzero_history_v3';
+      const IDB_NAME = 'CertifyZeroAssetDB';
+      const IDB_STORE = 'blobs';
+      const MAX_HISTORY_ENTRIES = 50;
+
+      const SCRIPT_FONTS = [
+        { name: 'Great Vibes', tag: 'Classic Ink' },
+        { name: 'Dancing Script', tag: 'Friendly' },
+        { name: 'Alex Brush', tag: 'Flowing' },
+        { name: 'Sacramento', tag: 'Minimalist' },
+        { name: 'Allura', tag: 'Formal' },
+        { name: 'Caveat', tag: 'Casual Pen' },
+      ];
+
+      function generateCertIdCode() {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        let code = '';
+        for (let i = 0; i < 4; i++) {
+          code += chars[Math.floor(Math.random() * chars.length)];
+        }
+        return `GSA-2026-${code}`;
+      }
+
+      function getPresetDefaultFields(preset = 'gsa') {
+        const isTech = preset === 'hackathon';
+        const primaryColor = isTech ? '#f8fafc' : '#202124';
+        const subColor = isTech ? '#cbd5e1' : '#3c4043';
+        const signInk = isTech ? '#93c5fd' : '#1a365d';
+
+        return [
+          {
+            id: 'f_name',
+            role: 'name',
+            label: 'Participant Name',
+            type: 'text',
+            value: 'Aarav Sharma',
+            placeholder: 'Enter your full name',
+            locked: false,
+            x: 50,
+            y: 52,
+            font: 'Google Sans',
+            weight: '700',
+            size: 92,
+            color: primaryColor,
+            align: 'center',
+            autoShrink: true,
+            maxWidth: 72,
+            tilt: 0,
+            sigUrl: '',
+            sigImage: null,
+            sigHeight: 110,
+          },
+          {
+            id: 'f_date',
+            role: 'date',
+            label: 'Date',
+            type: 'text',
+            value: 'November 2026',
+            placeholder: 'Enter date',
+            locked: true,
+            x: 24,
+            y: 80.5,
+            font: 'Google Sans',
+            weight: '500',
+            size: 34,
+            color: subColor,
+            align: 'center',
+            autoShrink: false,
+            maxWidth: 30,
+            tilt: 0,
+            sigUrl: '',
+            sigImage: null,
+            sigHeight: 110,
+          },
+          {
+            id: 'f_signature',
+            role: 'signature',
+            label: 'Signature',
+            type: 'text', // 'text' (handwritten script) | 'image' (drawn/uploaded PNG)
+            sigMode: 'script', // 'script' | 'draw' | 'upload'
+            value: 'Prabhnoor Singh',
+            placeholder: 'Authorised Signature',
+            locked: true,
+            x: 76,
+            y: 79.5,
+            font: 'Great Vibes',
+            weight: '400',
+            size: 68,
+            color: signInk,
+            align: 'center',
+            autoShrink: false,
+            maxWidth: 32,
+            tilt: -3,
+            sigUrl: '',
+            sigImage: null,
+            sigHeight: 110,
+          },
+        ];
+      }
+
+      // ============================================================
+      // 2. APPLICATION STATE
+      // ============================================================
+      const state = {
+        mode: 'creator', // 'creator' | 'recipient'
+        activeTab: 'studio', // 'studio' | 'signature' | 'history'
+        enteredPreviewFromCreator: false,
+
+        // Template & Background Asset
+        templatePreset: 'gsa', // 'gsa' | 'hackathon' | 'minimal'
+        bgType: 'template', // 'template' | 'local' | 'hosted'
+        loadedImage: null,
+        localImageName: '',
+        hostedImagePath: '',
+        canvasWidth: BASE_WIDTH,
+        canvasHeight: BASE_HEIGHT,
+
+        // Custom Local/Hosted Font (.ttf/.otf/.woff2)
+        customFontLoaded: false,
+        customFontName: '',
+        hostedFontPath: DEFAULT_HOSTED_FONT,
+
+        // Legal & GitHub Metadata
+        legalAcknowledged: false,
+        legalUsageMode: 'gsa', // 'gsa' | 'independent'
+        githubRepoUrl: '',
+        pendingGoogleSansFieldId: null,
+
+        // Fields & History
+        fields: getPresetDefaultFields('gsa'),
+        selectedFieldId: 'f_name',
+        history: [],
+
+        // Canvas Interaction
+        draggingId: null,
+        dragOffsetX: 0,
+        dragOffsetY: 0,
+        snapX: false,
+        snapY: false,
+        fieldBoxes: {},
+        zoomLevel: 0,
+
+        // Signature Pad
+        padInkColor: '#1a365d',
+        padStrokeWidth: 3.2,
+        padDrawing: false,
+        padHasInk: false,
+        padPoints: [],
+      };
+
+      let saveStateTimer = null;
+      let confirmCallback = null;
+
+      // ============================================================
+      // 3. INDEXEDDB WRAPPER (PERSISTS IMAGES, FONTS & SIGNATURES)
+      // ============================================================
+      function openAssetDB() {
+        return new Promise((resolve, reject) => {
+          if (!('indexedDB' in window)) {
+            reject(new Error('IndexedDB unavailable'));
+            return;
+          }
+          const req = indexedDB.open(IDB_NAME, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(IDB_STORE)) {
+              db.createObjectStore(IDB_STORE);
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async function idbPut(key, value) {
+        try {
+          const db = await openAssetDB();
+          return await new Promise((resolve, reject) => {
+            const tx = db.transaction(IDB_STORE, 'readwrite');
+            tx.objectStore(IDB_STORE).put(value, key);
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => reject(tx.error);
+          });
+        } catch (err) {
+          console.warn('IndexedDB write skipped:', err);
+          return false;
+        }
+      }
+
+      async function idbGet(key) {
+        try {
+          const db = await openAssetDB();
+          return await new Promise((resolve, reject) => {
+            const tx = db.transaction(IDB_STORE, 'readonly');
+            const req = tx.objectStore(IDB_STORE).get(key);
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => reject(req.error);
+          });
+        } catch (err) {
+          console.warn('IndexedDB read skipped:', err);
+          return null;
+        }
+      }
+
+      async function idbClearAll() {
+        try {
+          const db = await openAssetDB();
+          return await new Promise((resolve, reject) => {
+            const tx = db.transaction(IDB_STORE, 'readwrite');
+            tx.objectStore(IDB_STORE).clear();
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => reject(tx.error);
+          });
+        } catch (_) {
+          return false;
+        }
+      }
+
+      // ============================================================
+      // 4. LOCALSTORAGE PERSISTENCE
+      // ============================================================
+      function persistStateDebounced() {
+        if (state.mode === 'recipient' && !state.enteredPreviewFromCreator) return;
+        clearTimeout(saveStateTimer);
+        saveStateTimer = setTimeout(persistStateNow, 220);
+      }
+
+      function persistStateNow() {
+        if (state.mode === 'recipient' && !state.enteredPreviewFromCreator) return;
+        try {
+          const snapshot = {
+            templatePreset: state.templatePreset,
+            bgType: state.bgType,
+            localImageName: state.localImageName,
+            hostedImagePath: state.hostedImagePath,
+            hostedFontPath: state.hostedFontPath,
+            canvasWidth: state.canvasWidth,
+            canvasHeight: state.canvasHeight,
+            legalAcknowledged: state.legalAcknowledged,
+            legalUsageMode: state.legalUsageMode,
+            githubRepoUrl: state.githubRepoUrl,
+            selectedFieldId: state.selectedFieldId,
+            fields: state.fields.map((f) => ({
+              id: f.id,
+              role: f.role || '',
+              label: f.label,
+              type: f.type,
+              sigMode: f.sigMode || 'script',
+              value: f.value,
+              placeholder: f.placeholder,
+              locked: Boolean(f.locked),
+              x: f.x,
+              y: f.y,
+              font: f.font,
+              weight: f.weight,
+              size: f.size,
+              color: f.color,
+              align: f.align,
+              autoShrink: Boolean(f.autoShrink),
+              maxWidth: f.maxWidth,
+              tilt: f.tilt || 0,
+              sigUrl: f.sigUrl || '',
+              sigHeight: f.sigHeight || 110,
+            })),
+          };
+          localStorage.setItem(LS_STATE_KEY, JSON.stringify(snapshot));
+          flashSavedIndicator();
+        } catch (err) {
+          console.warn('localStorage save skipped:', err);
+        }
+      }
+
+      function persistHistory() {
+        try {
+          localStorage.setItem(LS_HISTORY_KEY, JSON.stringify(state.history.slice(0, MAX_HISTORY_ENTRIES)));
+        } catch (err) {
+          console.warn('History save failed:', err);
+        }
+        renderHistoryPanel();
+      }
+
+      function loadHistoryFromStorage() {
+        try {
+          const raw = localStorage.getItem(LS_HISTORY_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            state.history = parsed.slice(0, MAX_HISTORY_ENTRIES);
+          }
+        } catch (_) {}
+      }
+
+      function flashSavedIndicator() {
+        const badge = els.storageSavedBadge;
+        if (!badge) return;
+        badge.textContent = 'Saved Locally ✓';
+      }
+
+      // ============================================================
+      // 5. DOM REFERENCES
+      // ============================================================
+      const els = {
+        toastContainer: document.getElementById('toastContainer'),
+        headerFontBadge: document.getElementById('headerFontBadge'),
+        storageSavedBadge: document.getElementById('storageSavedBadge'),
+        creatorView: document.getElementById('creatorView'),
+        recipientView: document.getElementById('recipientView'),
+        creatorHeaderActions: document.getElementById('creatorHeaderActions'),
+        recipientHeaderActions: document.getElementById('recipientHeaderActions'),
+
+        // Header & Footer buttons
+        btnHeaderGitHub: document.getElementById('btnHeaderGitHub'),
+        btnFooterGitHub: document.getElementById('btnFooterGitHub'),
+        btnRecipientVerifyGitHub: document.getElementById('btnRecipientVerifyGitHub'),
+        btnOpenLegalTop: document.getElementById('btnOpenLegalTop'),
+        btnFooterLegal: document.getElementById('btnFooterLegal'),
+        btnOpenSetupTop: document.getElementById('btnOpenSetupTop'),
+        btnFooterSetup: document.getElementById('btnFooterSetup'),
+        btnPreviewFriend: document.getElementById('btnPreviewFriend'),
+        btnHeaderCopyLink: document.getElementById('btnHeaderCopyLink'),
+        btnBackToEditor: document.getElementById('btnBackToEditor'),
+        btnCreateOwn: document.getElementById('btnCreateOwn'),
+
+        // Tabs & Quick History Bar
+        sidebarTabs: document.querySelectorAll('.sidebar-tab'),
+        tabPanels: {
+          studio: document.getElementById('tabPanel-studio'),
+          signature: document.getElementById('tabPanel-signature'),
+          history: document.getElementById('tabPanel-history'),
+        },
+        historyCountPill: document.getElementById('historyCountPill'),
+        btnQuickLoadLast: document.getElementById('btnQuickLoadLast'),
+        btnQuickCopyLast: document.getElementById('btnQuickCopyLast'),
+        btnSaveSnapshotNow: document.getElementById('btnSaveSnapshotNow'),
+
+        // Studio Panel
+        sidebarResBadge: document.getElementById('sidebarResBadge'),
+        canvasDimInfo: document.getElementById('canvasDimInfo'),
+        presetBtns: document.querySelectorAll('.preset-btn'),
+        btnUseBuiltInBg: document.getElementById('btnUseBuiltInBg'),
+        certImageUpload: document.getElementById('certImageUpload'),
+        certUploadLabel: document.getElementById('certUploadLabel'),
+        fontFileUpload: document.getElementById('fontFileUpload'),
+        fontUploadLabel: document.getElementById('fontUploadLabel'),
+        hostedImagePathInput: document.getElementById('hostedImagePathInput'),
+        btnLoadHostedImage: document.getElementById('btnLoadHostedImage'),
+        driveConvertedHint: document.getElementById('driveConvertedHint'),
+        hostedImageStatus: document.getElementById('hostedImageStatus'),
+        driveCorsWarning: document.getElementById('driveCorsWarning'),
+
+        // Fields
+        btnAddCustomField: document.getElementById('btnAddCustomField'),
+        quickFieldChips: document.querySelectorAll('.quick-field-chip'),
+        fieldList: document.getElementById('fieldList'),
+        fieldEditor: document.getElementById('fieldEditor'),
+        noFieldSelectedMsg: document.getElementById('noFieldSelectedMsg'),
+        editLocked: document.getElementById('editLocked'),
+        lockIconPreview: document.getElementById('lockIconPreview'),
+        lockStatusTitle: document.getElementById('lockStatusTitle'),
+        lockStatusDesc: document.getElementById('lockStatusDesc'),
+        editLabel: document.getElementById('editLabel'),
+        textValueRow: document.getElementById('textValueRow'),
+        editValueLabel: document.getElementById('editValueLabel'),
+        btnGenerateCertId: document.getElementById('btnGenerateCertId'),
+        editValue: document.getElementById('editValue'),
+        sigImageShortcutNote: document.getElementById('sigImageShortcutNote'),
+        btnJumpToSigTab: document.getElementById('btnJumpToSigTab'),
+        textStyleControls: document.getElementById('textStyleControls'),
+        editFont: document.getElementById('editFont'),
+        editWeight: document.getElementById('editWeight'),
+        editSizeRange: document.getElementById('editSizeRange'),
+        editSizeNum: document.getElementById('editSizeNum'),
+        editColor: document.getElementById('editColor'),
+        editColorHex: document.getElementById('editColorHex'),
+        alignBtns: document.querySelectorAll('.align-btn'),
+        editAutoShrink: document.getElementById('editAutoShrink'),
+        maxWidthControlWrap: document.getElementById('maxWidthControlWrap'),
+        editMaxWidthRange: document.getElementById('editMaxWidthRange'),
+        editMaxWidthVal: document.getElementById('editMaxWidthVal'),
+        coordReadout: document.getElementById('coordReadout'),
+        nudgeBtns: document.querySelectorAll('.nudge-btn'),
+        btnCenterX: document.getElementById('btnCenterX'),
+        btnDeleteField: document.getElementById('btnDeleteField'),
+
+        // Share & Reset
+        btnResetWorkspace: document.getElementById('btnResetWorkspace'),
+        btnSidebarCopyLink: document.getElementById('btnSidebarCopyLink'),
+        shareLinkBox: document.getElementById('shareLinkBox'),
+        shareLinkInput: document.getElementById('shareLinkInput'),
+        btnCopyAgain: document.getElementById('btnCopyAgain'),
+        shareLocalHint: document.getElementById('shareLocalHint'),
+
+        // Signature Panel
+        btnEnsureSigField: document.getElementById('btnEnsureSigField'),
+        sigModeBtns: document.querySelectorAll('.sig-mode-btn'),
+        sigModePanels: {
+          script: document.getElementById('sigMode-script'),
+          draw: document.getElementById('sigMode-draw'),
+          upload: document.getElementById('sigMode-upload'),
+        },
+        sigScriptText: document.getElementById('sigScriptText'),
+        sigFontCards: document.getElementById('sigFontCards'),
+        inkPresetBtns: document.querySelectorAll('.ink-preset-btn'),
+        sigTiltRange: document.getElementById('sigTiltRange'),
+        sigTiltVal: document.getElementById('sigTiltVal'),
+        sigScriptSizeRange: document.getElementById('sigScriptSizeRange'),
+        sigScriptSizeVal: document.getElementById('sigScriptSizeVal'),
+        padInkBtns: document.querySelectorAll('.pad-ink-btn'),
+        padStrokeWidth: document.getElementById('padStrokeWidth'),
+        sigPadCanvas: document.getElementById('sigPadCanvas'),
+        btnClearSigPad: document.getElementById('btnClearSigPad'),
+        btnApplyDrawnSig: document.getElementById('btnApplyDrawnSig'),
+        sigDrawHeightRange: document.getElementById('sigDrawHeightRange'),
+        sigDrawHeightVal: document.getElementById('sigDrawHeightVal'),
+        signaturePngUpload: document.getElementById('signaturePngUpload'),
+        sigUploadLabel: document.getElementById('sigUploadLabel'),
+        sigUploadHeightRange: document.getElementById('sigUploadHeightRange'),
+        sigUploadHeightVal: document.getElementById('sigUploadHeightVal'),
+        sigHostedUrlInput: document.getElementById('sigHostedUrlInput'),
+        btnLoadSigHostedUrl: document.getElementById('btnLoadSigHostedUrl'),
+
+        // History Panel
+        btnExportHistoryCsv: document.getElementById('btnExportHistoryCsv'),
+        btnClearAllHistory: document.getElementById('btnClearAllHistory'),
+        historyList: document.getElementById('historyList'),
+        emptyHistoryMsg: document.getElementById('emptyHistoryMsg'),
+
+        // Canvas & Zoom
+        canvasViewport: document.getElementById('canvasViewport'),
+        certCanvas: document.getElementById('certCanvas'),
+        recipientCanvas: document.getElementById('recipientCanvas'),
+        btnZoomOut: document.getElementById('btnZoomOut'),
+        zoomLabel: document.getElementById('zoomLabel'),
+        btnZoomIn: document.getElementById('btnZoomIn'),
+        btnZoomReset: document.getElementById('btnZoomReset'),
+        btnCreatorDownloadPng: document.getElementById('btnCreatorDownloadPng'),
+        btnCreatorDownloadPdf: document.getElementById('btnCreatorDownloadPdf'),
+
+        // Recipient View
+        recipientFormFields: document.getElementById('recipientFormFields'),
+        recipientNoEditableMsg: document.getElementById('recipientNoEditableMsg'),
+        btnRecipientDownloadPng: document.getElementById('btnRecipientDownloadPng'),
+        btnRecipientDownloadPdf: document.getElementById('btnRecipientDownloadPdf'),
+
+        // Modals
+        legalModal: document.getElementById('legalModal'),
+        btnCloseLegalModal: document.getElementById('btnCloseLegalModal'),
+        btnSwitchToJakarta: document.getElementById('btnSwitchToJakarta'),
+        btnAcceptGoogleSans: document.getElementById('btnAcceptGoogleSans'),
+        legalModeRadios: document.querySelectorAll('input[name="legalUsageMode"]'),
+        legalModeCards: document.querySelectorAll('.legal-mode-card'),
+
+        githubModal: document.getElementById('githubModal'),
+        btnCloseGitHubModal: document.getElementById('btnCloseGitHubModal'),
+        btnCancelGitHubModal: document.getElementById('btnCancelGitHubModal'),
+        btnSaveGitHubRepo: document.getElementById('btnSaveGitHubRepo'),
+        githubRepoInput: document.getElementById('githubRepoInput'),
+        githubSavedLinkBox: document.getElementById('githubSavedLinkBox'),
+        githubSavedLinkText: document.getElementById('githubSavedLinkText'),
+        githubOpenExternalBtn: document.getElementById('githubOpenExternalBtn'),
+        githubEditorSection: document.getElementById('githubEditorSection'),
+
+        setupModal: document.getElementById('setupModal'),
+        btnCloseSetupModal: document.getElementById('btnCloseSetupModal'),
+        btnDoneSetupModal: document.getElementById('btnDoneSetupModal'),
+        btnCopyLocalCmd: document.getElementById('btnCopyLocalCmd'),
+
+        confirmModal: document.getElementById('confirmModal'),
+        confirmModalTitle: document.getElementById('confirmModalTitle'),
+        confirmModalBody: document.getElementById('confirmModalBody'),
+        btnConfirmCancel: document.getElementById('btnConfirmCancel'),
+        btnConfirmOk: document.getElementById('btnConfirmOk'),
+      };
+
+      // ============================================================
+      // 6. HELPERS: TOAST, CLIPBOARD, CONFIRM MODAL, ESCAPE
+      // ============================================================
+      function showToast(message, type = 'info') {
+        const themes = {
+          info: 'bg-slate-900 text-white',
+          success: 'bg-emerald-600 text-white',
+          warning: 'bg-amber-600 text-white',
+          error: 'bg-red-600 text-white',
+        };
+        const div = document.createElement('div');
+        div.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium transition-all duration-300 opacity-0 translate-y-2 ${themes[type] || themes.info}`;
+        div.textContent = message;
+        els.toastContainer.appendChild(div);
+        requestAnimationFrame(() => div.classList.remove('opacity-0', 'translate-y-2'));
+        setTimeout(() => {
+          div.classList.add('opacity-0', 'translate-y-2');
+          setTimeout(() => div.remove(), 300);
+        }, 3600);
+      }
+
+      /**
+       * Safe clipboard utility using document.execCommand('copy') for iFrame & localhost reliability.
+       */
+      function copyToClipboard(text) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          ta.style.left = '-9999px';
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          const ok = document.execCommand('copy');
+          document.body.removeChild(ta);
+          return ok;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function openConfirmModal(title, body, onConfirm) {
+        els.confirmModalTitle.textContent = title;
+        els.confirmModalBody.textContent = body;
+        confirmCallback = onConfirm;
+        els.confirmModal.classList.remove('hidden');
+      }
+
+      function closeConfirmModal() {
+        els.confirmModal.classList.add('hidden');
+        confirmCallback = null;
+      }
+
+      function escapeHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, (m) => ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;',
+        })[m]);
+      }
+
+      function blobToImage(blob) {
+        return new Promise((resolve, reject) => {
+          const url = URL.createObjectURL(blob);
+          const img = new Image();
+          img.onload = () => {
+            URL.revokeObjectURL(url);
+            resolve(img);
+          };
+          img.onerror = (err) => {
+            URL.revokeObjectURL(url);
+            reject(err);
+          };
+          img.src = url;
+        });
+      }
+
+      // ============================================================
+      // 7. FONT ENGINE (FONTFACE API + GOOGLE SANS + SCRIPT FONTS)
+      // ============================================================
+      function updateHeaderFontBadge() {
+        if (state.customFontLoaded) {
+          els.headerFontBadge.className =
+            'hidden md:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+          els.headerFontBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span>${escapeHtml(state.customFontName)} loaded</span>`;
+        } else {
+          els.headerFontBadge.className =
+            'hidden md:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-brand-50 text-brand-700 border border-brand-200';
+          els.headerFontBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-brand-500"></span><span>Google Sans (Web)</span>`;
+        }
+      }
+
+      async function registerCustomFontBuffer(buffer, displayName) {
+        for (const face of document.fonts) {
+          if (face.family === 'UploadedCustomFont' || face.family === '"UploadedCustomFont"') {
+            document.fonts.delete(face);
+          }
+        }
+        for (const w of ['400', '500', '600', '700']) {
+          const face = new FontFace('UploadedCustomFont', buffer.slice(0), { weight: w, style: 'normal' });
+          await face.load();
+          document.fonts.add(face);
+        }
+        await document.fonts.ready;
+        state.customFontLoaded = true;
+        state.customFontName = displayName;
+        els.fontUploadLabel.textContent = displayName;
+        updateHeaderFontBadge();
+        renderActiveView();
+      }
+
+      async function loadHostedFont(url, { silent = true } = {}) {
+        const trimmed = (url || '').trim();
+        if (!trimmed) return false;
+        try {
+          const resp = await fetch(trimmed, { mode: 'cors' });
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          const ct = (resp.headers.get('content-type') || '').toLowerCase();
+          if (ct.includes('text/html')) throw new Error('HTML returned');
+          const buf = await resp.arrayBuffer();
+          if (!buf || buf.byteLength < 128) throw new Error('Empty font');
+          const name = trimmed.split('/').pop().split('?')[0] || 'CustomFont.ttf';
+          await registerCustomFontBuffer(buf, name);
+          state.hostedFontPath = trimmed;
+          if (!silent) showToast(`Font "${name}" loaded!`, 'success');
+          return true;
+        } catch (_) {
+          updateHeaderFontBadge();
+          return false;
+        }
+      }
+
+      function buildCanvasFont(field, fontSizePx) {
+        const isLocalGoogleSans =
+          state.customFontLoaded && state.customFontName.toLowerCase().includes('google');
+
+        let stack = `"${field.font}", "Plus Jakarta Sans", sans-serif`;
+        if (field.font === 'UploadedCustomFont') {
+          stack = state.customFontLoaded
+            ? '"UploadedCustomFont", "Google Sans", "Plus Jakarta Sans", sans-serif'
+            : '"Google Sans", "Plus Jakarta Sans", sans-serif';
+        } else if (field.font === 'Google Sans') {
+          stack = isLocalGoogleSans
+            ? '"UploadedCustomFont", "Google Sans", "Plus Jakarta Sans", sans-serif'
+            : '"Google Sans", "Plus Jakarta Sans", "Inter", sans-serif';
+        }
+        return `${field.weight || '600'} ${fontSizePx}px ${stack}`;
+      }
+
+      // ============================================================
+      // 8. IMAGE LOADER & GOOGLE DRIVE LINK CONVERTER
+      // ============================================================
+      function extractGoogleDriveId(rawUrl) {
+        const str = (rawUrl || '').trim();
+        if (!str) return null;
+        // Match /file/d/ID, open?id=ID, uc?id=ID, lh3.googleusercontent.com/d/ID
+        const patterns = [
+          /drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{10,})/,
+          /drive\.google\.com\/open\?.*?id=([a-zA-Z0-9_-]{10,})/,
+          /drive\.google\.com\/uc\?.*?id=([a-zA-Z0-9_-]{10,})/,
+          /lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]{10,})/,
+        ];
+        for (const regex of patterns) {
+          const m = str.match(regex);
+          if (m && m[1]) return m[1];
+        }
+        return null;
+      }
+
+      function updateResolutionBadges() {
+        els.sidebarResBadge.textContent = `${state.canvasWidth}×${state.canvasHeight}`;
+        els.canvasDimInfo.textContent = `${state.canvasWidth} × ${state.canvasHeight} px`;
+        els.btnUseBuiltInBg.classList.toggle('hidden', state.bgType === 'template');
+      }
+
+      function applyBackgroundImage(img, bgType) {
+        state.canvasWidth = img.naturalWidth || BASE_WIDTH;
+        state.canvasHeight = img.naturalHeight || BASE_HEIGHT;
+        state.loadedImage = img;
+        state.bgType = bgType;
+        updateResolutionBadges();
+        renderActiveView();
+        persistStateDebounced();
+      }
+
+      function loadHostedImage(rawInput, { silent = false } = {}) {
+        const trimmed = (rawInput || '').trim();
+        if (!trimmed) {
+          if (!silent) showToast('Enter a Google Drive link or hosted image path first.', 'warning');
+          return Promise.resolve(false);
+        }
+
+        let targetUrl = trimmed;
+        const driveId = extractGoogleDriveId(trimmed);
+        if (driveId) {
+          targetUrl = `https://lh3.googleusercontent.com/d/${driveId}`;
+          els.driveConvertedHint.textContent = `Converted Drive ID → ${targetUrl}`;
+          els.driveConvertedHint.classList.remove('hidden');
+        } else {
+          els.driveConvertedHint.classList.add('hidden');
+        }
+
+        els.driveCorsWarning.classList.add('hidden');
+
+        return new Promise((resolve) => {
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = () => {
+            if (img.naturalWidth > 0) {
+              state.hostedImagePath = targetUrl;
+              els.hostedImagePathInput.value = targetUrl;
+              applyBackgroundImage(img, 'hosted');
+              els.hostedImageStatus.textContent = `Loaded (${img.naturalWidth}×${img.naturalHeight}px)`;
+              els.hostedImageStatus.className = 'text-[11px] text-emerald-600 font-medium';
+              if (driveId) {
+                els.driveCorsWarning.classList.remove('hidden');
+              }
+              if (!silent) showToast('Certificate image loaded!', 'success');
+              resolve(true);
+            } else {
+              resolve(false);
+            }
+          };
+          img.onerror = () => {
+            if (driveId) {
+              // Secondary preview fallback without CORS headers if Drive blocks anonymous mode
+              const fallbackImg = new Image();
+              fallbackImg.onload = () => {
+                state.hostedImagePath = targetUrl;
+                applyBackgroundImage(fallbackImg, 'hosted');
+                els.hostedImageStatus.textContent = 'Loaded for preview only (Drive CORS restricts export).';
+                els.hostedImageStatus.className = 'text-[11px] text-amber-700 font-medium';
+                els.driveCorsWarning.classList.remove('hidden');
+                if (!silent) {
+                  showToast('Drive image previewed, but Drive CORS may block PNG/PDF export. Use ./certificate.jpg on GitHub/localhost for reliable export.', 'warning');
+                }
+                resolve(true);
+              };
+              fallbackImg.onerror = () => {
+                if (!silent) {
+                  els.hostedImageStatus.textContent = 'Could not load Drive image. Make sure sharing is set to "Anyone with the link".';
+                  els.hostedImageStatus.className = 'text-[11px] text-red-600';
+                  els.driveCorsWarning.classList.remove('hidden');
+                  showToast('Could not load Drive image. Check file permissions.', 'error');
+                }
+                resolve(false);
+              };
+              fallbackImg.src = targetUrl;
+            } else {
+              if (!silent) {
+                els.hostedImageStatus.textContent = 'Could not load image from this path/URL.';
+                els.hostedImageStatus.className = 'text-[11px] text-red-600';
+                showToast('Could not load image URL.', 'error');
+              }
+              resolve(false);
+            }
+          };
+          img.src = targetUrl;
+        });
+      }
+
+      // ============================================================
+      // 9. BUILT-IN CERTIFICATE TEMPLATES (3 PRESETS)
+      // ============================================================
+      function drawRoundedRect(ctx, x, y, width, height, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + width - r, y);
+        ctx.quadraticCurveTo(x + width, y, x + width, y + r);
+        ctx.lineTo(x + width, y + height - r);
+        ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+        ctx.lineTo(x + r, y + height);
+        ctx.quadraticCurveTo(x, y + height, x, y + height - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+      }
+
+      function drawBuiltInTemplate(ctx, w, h) {
+        ctx.save();
+        const fontBase = state.customFontLoaded
+          ? '"UploadedCustomFont", "Google Sans", "Plus Jakarta Sans", sans-serif'
+          : '"Google Sans", "Plus Jakarta Sans", sans-serif';
+
+        if (state.templatePreset === 'hackathon') {
+          // --- PRESET 2: HACKATHON / TECH EVENT ---
+          const grad = ctx.createLinearGradient(0, 0, w, h);
+          grad.addColorStop(0, '#0f172a');
+          grad.addColorStop(1, '#1e293b');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, w, h);
+
+          // Subtle tech grid
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+          ctx.lineWidth = 1.5;
+          for (let gx = 0; gx < w; gx += 64) {
+            ctx.beginPath();
+            ctx.moveTo(gx, 0);
+            ctx.lineTo(gx, h);
+            ctx.stroke();
+          }
+          for (let gy = 0; gy < h; gy += 64) {
+            ctx.beginPath();
+            ctx.moveTo(0, gy);
+            ctx.lineTo(w, gy);
+            ctx.stroke();
+          }
+
+          // Neon blue/emerald corner glows
+          const g1 = ctx.createRadialGradient(w * 0.12, h * 0.15, 20, w * 0.12, h * 0.15, 420);
+          g1.addColorStop(0, 'rgba(59, 130, 246, 0.28)');
+          g1.addColorStop(1, 'rgba(59, 130, 246, 0)');
+          ctx.fillStyle = g1;
+          ctx.fillRect(0, 0, w, h);
+
+          const g2 = ctx.createRadialGradient(w * 0.88, h * 0.85, 20, w * 0.88, h * 0.85, 420);
+          g2.addColorStop(0, 'rgba(16, 185, 129, 0.22)');
+          g2.addColorStop(1, 'rgba(16, 185, 129, 0)');
+          ctx.fillStyle = g2;
+          ctx.fillRect(0, 0, w, h);
+
+          const pad = Math.round(w * 0.04);
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.32)';
+          ctx.lineWidth = 2.5;
+          drawRoundedRect(ctx, pad, pad, w - pad * 2, h - pad * 2, 24);
+          ctx.stroke();
+
+          ctx.fillStyle = 'rgba(59, 130, 246, 0.18)';
+          drawRoundedRect(ctx, w / 2 - 200, h * 0.12, 400, 48, 24);
+          ctx.fill();
+          ctx.fillStyle = '#93c5fd';
+          ctx.font = `600 20px "Space Grotesk", ${fontBase}`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('HACKATHON & TECH CREDENTIAL', w / 2, h * 0.12 + 24);
+
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = `700 74px "Space Grotesk", ${fontBase}`;
+          ctx.fillText('Certificate of Innovation', w / 2, h * 0.245);
+
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = `500 28px ${fontBase}`;
+          ctx.fillText('PROUDLY PRESENTED TO', w / 2, h * 0.355);
+
+          ctx.strokeStyle = 'rgba(59, 130, 246, 0.55)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(w * 0.22, h * 0.60);
+          ctx.lineTo(w * 0.78, h * 0.60);
+          ctx.stroke();
+
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = `400 27px ${fontBase}`;
+          ctx.fillText('For building, collaborating, and shipping solutions with outstanding technical grit.', w / 2, h * 0.665);
+
+          drawFooterLine(ctx, w * 0.24, h * 0.855, w * 0.22, 'DATE', fontBase, '#64748b', '#94a3b8');
+          drawFooterLine(ctx, w * 0.76, h * 0.855, w * 0.22, 'ORGANIZER SIGNATURE', fontBase, '#64748b', '#94a3b8');
+        } else if (state.templatePreset === 'minimal') {
+          // --- PRESET 3: CLEAN MINIMAL ---
+          ctx.fillStyle = '#fafaf9';
+          ctx.fillRect(0, 0, w, h);
+
+          const pad = Math.round(w * 0.04);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(pad, pad, w - pad * 2, h - pad * 2);
+
+          // Classic double hairline border
+          ctx.strokeStyle = '#1c1917';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(pad, pad, w - pad * 2, h - pad * 2);
+          ctx.strokeStyle = '#d6d3d1';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(pad + 18, pad + 18, w - (pad + 18) * 2, h - (pad + 18) * 2);
+
+          ctx.fillStyle = '#78716c';
+          ctx.font = `600 20px ${fontBase}`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('CERTIFICATE OF RECOGNITION', w / 2, h * 0.15);
+
+          ctx.fillStyle = '#1c1917';
+          ctx.font = `700 76px "Playfair Display", Georgia, serif`;
+          ctx.fillText('Certificate of Appreciation', w / 2, h * 0.255);
+
+          ctx.fillStyle = '#57534e';
+          ctx.font = `400 28px ${fontBase}`;
+          ctx.fillText('This acknowledges the dedication and achievement of', w / 2, h * 0.365);
+
+          ctx.strokeStyle = '#a8a29e';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(w * 0.24, h * 0.60);
+          ctx.lineTo(w * 0.76, h * 0.60);
+          ctx.stroke();
+
+          ctx.fillStyle = '#57534e';
+          ctx.font = `400 26px ${fontBase}`;
+          ctx.fillText('Awarded in recognition of valuable participation and excellence.', w / 2, h * 0.665);
+
+          drawFooterLine(ctx, w * 0.24, h * 0.855, w * 0.22, 'DATE', fontBase, '#a8a29e', '#57534e');
+          drawFooterLine(ctx, w * 0.76, h * 0.855, w * 0.22, 'SIGNATURE', fontBase, '#a8a29e', '#57534e');
+        } else {
+          // --- PRESET 1: GSA PARTICIPATION (DEFAULT) ---
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillRect(0, 0, w, h);
+
+          const pad = Math.round(w * 0.032);
+          ctx.fillStyle = '#ffffff';
+          ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+          ctx.shadowBlur = 30;
+          ctx.shadowOffsetY = 8;
+          drawRoundedRect(ctx, pad, pad, w - pad * 2, h - pad * 2, 28);
+          ctx.fill();
+          ctx.shadowColor = 'transparent';
+
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.lineWidth = 2.5;
+          drawRoundedRect(ctx, pad, pad, w - pad * 2, h - pad * 2, 28);
+          ctx.stroke();
+
+          // 4-color top accent ribbon
+          ctx.save();
+          drawRoundedRect(ctx, pad, pad, w - pad * 2, h - pad * 2, 28);
+          ctx.clip();
+          const ribbon = ['#4285F4', '#EA4335', '#FBBC05', '#34A853'];
+          const segW = (w - pad * 2) / 4;
+          ribbon.forEach((col, i) => {
+            ctx.fillStyle = col;
+            ctx.fillRect(pad + i * segW, pad, segW + 2, 16);
+          });
+          ctx.restore();
+
+          // Soft ambient circles
+          ctx.fillStyle = 'rgba(66, 133, 244, 0.05)';
+          ctx.beginPath();
+          ctx.arc(pad + 120, h - pad - 120, 200, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(52, 168, 83, 0.05)';
+          ctx.beginPath();
+          ctx.arc(w - pad - 110, pad + 140, 185, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#eef4ff';
+          drawRoundedRect(ctx, w / 2 - 190, h * 0.12, 380, 48, 24);
+          ctx.fill();
+          ctx.fillStyle = '#1a73e8';
+          ctx.font = `600 20px ${fontBase}`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('OFFICIAL CREDENTIAL', w / 2, h * 0.12 + 24);
+
+          ctx.fillStyle = '#202124';
+          ctx.font = `700 76px ${fontBase}`;
+          ctx.fillText('Certificate of Participation', w / 2, h * 0.245);
+
+          ctx.fillStyle = '#5f6368';
+          ctx.font = `500 28px ${fontBase}`;
+          ctx.fillText('THIS CERTIFICATE IS PROUDLY PRESENTED TO', w / 2, h * 0.355);
+
+          ctx.strokeStyle = '#dadce0';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(w * 0.22, h * 0.60);
+          ctx.lineTo(w * 0.78, h * 0.60);
+          ctx.stroke();
+
+          ctx.fillStyle = '#5f6368';
+          ctx.font = `400 27px ${fontBase}`;
+          ctx.fillText('In recognition of active participation, learning, and valuable contribution.', w / 2, h * 0.665);
+
+          drawFooterLine(ctx, w * 0.24, h * 0.855, w * 0.22, 'DATE', fontBase, '#9aa0a6', '#5f6368');
+          drawFooterLine(ctx, w * 0.76, h * 0.855, w * 0.22, 'SIGNATURE', fontBase, '#9aa0a6', '#5f6368');
+
+          // Center Seal
+          const cx = w / 2;
+          const cy = h * 0.845;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 44, 0, Math.PI * 2);
+          ctx.fillStyle = '#eef4ff';
+          ctx.fill();
+          ctx.lineWidth = 3.5;
+          ctx.strokeStyle = '#1a73e8';
+          ctx.stroke();
+          ctx.fillStyle = '#1a73e8';
+          ctx.font = `700 32px ${fontBase}`;
+          ctx.fillText('✓', cx, cy + 2);
+        }
+
+        ctx.restore();
+      }
+
+      function drawFooterLine(ctx, cx, y, lineWidth, caption, fontBase, lineColor, textColor) {
+        ctx.save();
+        ctx.strokeStyle = lineColor;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(cx - lineWidth / 2, y);
+        ctx.lineTo(cx + lineWidth / 2, y);
+        ctx.stroke();
+
+        ctx.fillStyle = textColor;
+        ctx.font = `600 19px ${fontBase}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText(caption, cx, y + 14);
+        ctx.restore();
+      }
+
+      // ============================================================
+      // 10. HIGH-DPI CANVAS RENDERER
+      // ============================================================
+      function renderCanvas(targetCanvas, { showEditorGuides = true, isCleanExport = false } = {}) {
+        const ctx = targetCanvas.getContext('2d');
+        const w = state.canvasWidth;
+        const h = state.canvasHeight;
+
+        if (targetCanvas.width !== w || targetCanvas.height !== h) {
+          targetCanvas.width = w;
+          targetCanvas.height = h;
+        }
+        ctx.clearRect(0, 0, w, h);
+
+        // Background
+        if ((state.bgType === 'local' || state.bgType === 'hosted') && state.loadedImage) {
+          ctx.drawImage(state.loadedImage, 0, 0, w, h);
+        } else {
+          drawBuiltInTemplate(ctx, w, h);
+        }
+
+        // Magnetic Center Snap Guidelines
+        if (showEditorGuides && state.draggingId) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(26, 115, 232, 0.72)';
+          ctx.lineWidth = Math.max(2, w / 800);
+          ctx.setLineDash([12, 8]);
+          if (state.snapX) {
+            ctx.beginPath();
+            ctx.moveTo(w / 2, 0);
+            ctx.lineTo(w / 2, h);
+            ctx.stroke();
+          }
+          if (state.snapY) {
+            ctx.beginPath();
+            ctx.moveTo(0, h / 2);
+            ctx.lineTo(w, h / 2);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        const scaleFactor = w / BASE_WIDTH;
+        const boxes = {};
+
+        state.fields.forEach((field) => {
+          const px = (field.x / 100) * w;
+          const py = (field.y / 100) * h;
+
+          ctx.save();
+
+          if (field.type === 'image') {
+            // Drawn or Uploaded Transparent PNG Signature
+            const drawH = Math.max(24, (field.sigHeight || 110) * scaleFactor);
+            let drawW = drawH * 2.5;
+
+            if (field.sigImage && field.sigImage.naturalWidth > 0) {
+              const ratio = field.sigImage.naturalWidth / field.sigImage.naturalHeight;
+              drawW = drawH * ratio;
+              ctx.drawImage(field.sigImage, px - drawW / 2, py - drawH / 2, drawW, drawH);
+            } else if (showEditorGuides && !isCleanExport) {
+              ctx.fillStyle = 'rgba(26, 115, 232, 0.08)';
+              ctx.strokeStyle = 'rgba(26, 115, 232, 0.45)';
+              ctx.lineWidth = Math.max(1.5, 2 * scaleFactor);
+              ctx.setLineDash([8 * scaleFactor, 6 * scaleFactor]);
+              ctx.fillRect(px - drawW / 2, py - drawH / 2, drawW, drawH);
+              ctx.strokeRect(px - drawW / 2, py - drawH / 2, drawW, drawH);
+              ctx.setLineDash([]);
+              ctx.fillStyle = '#1a73e8';
+              ctx.font = `600 ${20 * scaleFactor}px "Google Sans", sans-serif`;
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText('Draw or Upload Signature PNG', px, py);
+            }
+
+            const pad = 12 * scaleFactor;
+            boxes[field.id] = {
+              left: px - drawW / 2 - pad,
+              top: py - drawH / 2 - pad,
+              width: drawW + pad * 2,
+              height: drawH + pad * 2,
+            };
+          } else {
+            // Text / Handwritten Script Field
+            let rawText = field.value || '';
+            let ghost = false;
+            if (!rawText && !isCleanExport) {
+              rawText = state.mode === 'recipient'
+                ? field.placeholder || `Enter ${field.label}`
+                : `[${field.label}]`;
+              ghost = true;
+            }
+
+            let fontSize = Math.max(12 * scaleFactor, field.size * scaleFactor);
+            ctx.font = buildCanvasFont(field, fontSize);
+            ctx.textAlign = field.align || 'center';
+            ctx.textBaseline = 'middle';
+
+            const maxPx = field.autoShrink && field.maxWidth > 0 ? (field.maxWidth / 100) * w : 0;
+            if (maxPx > 0 && rawText) {
+              const measured = ctx.measureText(rawText).width;
+              if (measured > maxPx && measured > 0) {
+                fontSize = Math.max(14 * scaleFactor, fontSize * (maxPx / measured));
+                ctx.font = buildCanvasFont(field, fontSize);
+                while (ctx.measureText(rawText).width > maxPx && fontSize > 14 * scaleFactor) {
+                  fontSize -= Math.max(0.5, fontSize * 0.025);
+                  ctx.font = buildCanvasFont(field, fontSize);
+                }
+              }
+            }
+
+            ctx.fillStyle = field.color || '#202124';
+            if (ghost) ctx.globalAlpha = 0.35;
+
+            const tiltDeg = Number(field.tilt || 0);
+            if (rawText) {
+              if (tiltDeg !== 0) {
+                ctx.save();
+                ctx.translate(px, py);
+                ctx.rotate((tiltDeg * Math.PI) / 180);
+                ctx.fillText(rawText, 0, 0);
+                ctx.restore();
+              } else {
+                ctx.fillText(rawText, px, py);
+              }
+            }
+            ctx.globalAlpha = 1;
+
+            const metrics = ctx.measureText(rawText || field.label || 'Field');
+            const textW = Math.max(metrics.width, fontSize * 1.6);
+            const textH = fontSize * 1.25;
+            let left = px - textW / 2;
+            if (field.align === 'left') left = px;
+            if (field.align === 'right') left = px - textW;
+
+            const padX = 16 * scaleFactor;
+            const padY = 10 * scaleFactor;
+            boxes[field.id] = {
+              left: left - padX,
+              top: py - textH / 2 - padY,
+              width: textW + padX * 2,
+              height: textH + padY * 2,
+            };
+
+            // Visualize Auto-Shrink Max Width Bounds on Selected Field
+            if (showEditorGuides && field.id === state.selectedFieldId && field.autoShrink && maxPx > 0) {
+              let mwLeft = px - maxPx / 2;
+              if (field.align === 'left') mwLeft = px;
+              if (field.align === 'right') mwLeft = px - maxPx;
+              ctx.strokeStyle = 'rgba(26, 115, 232, 0.38)';
+              ctx.lineWidth = Math.max(1.5, 2 * scaleFactor);
+              ctx.setLineDash([4 * scaleFactor, 6 * scaleFactor]);
+              const tickH = textH * 0.85;
+              ctx.beginPath();
+              ctx.moveTo(mwLeft, py - tickH / 2);
+              ctx.lineTo(mwLeft, py + tickH / 2);
+              ctx.moveTo(mwLeft + maxPx, py - tickH / 2);
+              ctx.lineTo(mwLeft + maxPx, py + tickH / 2);
+              ctx.stroke();
+              ctx.setLineDash([]);
+            }
+          }
+
+          // Selection Frame in Creator Mode
+          if (showEditorGuides && field.id === state.selectedFieldId && boxes[field.id]) {
+            const box = boxes[field.id];
+            const accent = field.locked ? '#64748b' : '#1a73e8';
+            ctx.strokeStyle = accent;
+            ctx.lineWidth = Math.max(2, 2.5 * scaleFactor);
+            ctx.setLineDash([8 * scaleFactor, 6 * scaleFactor]);
+            ctx.strokeRect(box.left, box.top, box.width, box.height);
+            ctx.setLineDash([]);
+
+            const hs = 9 * scaleFactor;
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = accent;
+            ctx.lineWidth = Math.max(1.5, 2 * scaleFactor);
+            [
+              [box.left, box.top],
+              [box.left + box.width, box.top],
+              [box.left, box.top + box.height],
+              [box.left + box.width, box.top + box.height],
+            ].forEach(([hx, hy]) => {
+              ctx.fillRect(hx - hs / 2, hy - hs / 2, hs, hs);
+              ctx.strokeRect(hx - hs / 2, hy - hs / 2, hs, hs);
+            });
+          }
+
+          ctx.restore();
+        });
+
+        if (showEditorGuides) {
+          state.fieldBoxes = boxes;
+        }
+      }
+
+      function renderActiveView() {
+        if (state.mode === 'creator') {
+          renderCanvas(els.certCanvas, { showEditorGuides: true, isCleanExport: false });
+        } else {
+          renderCanvas(els.recipientCanvas, { showEditorGuides: false, isCleanExport: false });
+        }
+      }
+
+      // ============================================================
+      // 11. REALISTIC SIGNATURE STUDIO (SCRIPT + DRAW PAD + PNG)
+      // ============================================================
+      function getSignatureField() {
+        const selected = getSelectedField();
+        if (selected && (selected.role === 'signature' || selected.label.toLowerCase().includes('sign') || selected.type === 'image')) {
+          return selected;
+        }
+        return state.fields.find((f) => f.role === 'signature' || f.label.toLowerCase().includes('sign')) || null;
+      }
+
+      function ensureSignatureField() {
+        let sig = getSignatureField();
+        if (!sig) {
+          sig = {
+            id: 'f_sig_' + Date.now(),
+            role: 'signature',
+            label: 'Signature',
+            type: 'text',
+            sigMode: 'script',
+            value: 'Prabhnoor Singh',
+            placeholder: 'Authorised Signature',
+            locked: true,
+            x: 76,
+            y: 79.5,
+            font: 'Great Vibes',
+            weight: '400',
+            size: 68,
+            color: '#1a365d',
+            align: 'center',
+            autoShrink: false,
+            maxWidth: 32,
+            tilt: -3,
+            sigUrl: '',
+            sigImage: null,
+            sigHeight: 110,
+          };
+          state.fields.push(sig);
+          state.selectedFieldId = sig.id;
+          renderFieldList();
+          syncFieldEditor();
+          persistStateDebounced();
+          renderActiveView();
+        }
+        return sig;
+      }
+
+      function setSignaturePanelMode(mode) {
+        const sig = ensureSignatureField();
+        sig.sigMode = mode;
+        if (mode === 'script') {
+          sig.type = 'text';
+          if (!SCRIPT_FONTS.some((sf) => sf.name === sig.font)) {
+            sig.font = 'Great Vibes';
+          }
+          if (!sig.tilt) sig.tilt = -3;
+        } else {
+          sig.type = 'image';
+        }
+        state.selectedFieldId = sig.id;
+        syncSignaturePanel();
+        renderFieldList();
+        syncFieldEditor();
+        renderActiveView();
+        persistStateDebounced();
+      }
+
+      function renderSignatureFontCards() {
+        const sig = getSignatureField();
+        const sample = (sig?.value || 'Prabhnoor Singh').trim() || 'Prabhnoor Singh';
+        els.sigFontCards.innerHTML = '';
+
+        SCRIPT_FONTS.forEach((item) => {
+          const active = sig && sig.font === item.name && sig.type === 'text';
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `p-2.5 rounded-xl border text-left transition ${
+            active
+              ? 'border-brand-500 bg-brand-50/70 ring-1 ring-brand-500'
+              : 'border-slate-200 bg-white hover:border-slate-300'
+          }`;
+          btn.innerHTML = `
+            <div class="text-xl leading-tight truncate" style="font-family: '${item.name}', cursive; color: ${escapeHtml(sig?.color || '#1a365d')}; transform: rotate(-2deg);">${escapeHtml(sample)}</div>
+            <div class="mt-1 flex items-center justify-between text-[10px] text-slate-500">
+              <span class="font-semibold">${item.name}</span>
+              <span>${item.tag}</span>
+            </div>
+          `;
+          btn.addEventListener('click', async () => {
+            const target = ensureSignatureField();
+            target.type = 'text';
+            target.sigMode = 'script';
+            target.font = item.name;
+            target.weight = '400';
+            if (target.tilt === 0) target.tilt = -3;
+            try {
+              await document.fonts.load(`400 48px "${item.name}"`);
+            } catch (_) {}
+            state.selectedFieldId = target.id;
+            syncSignaturePanel();
+            syncFieldEditor();
+            renderActiveView();
+            persistStateDebounced();
+          });
+          els.sigFontCards.appendChild(btn);
+        });
+      }
+
+      function syncSignaturePanel() {
+        const sig = getSignatureField();
+        els.btnEnsureSigField.classList.toggle('hidden', Boolean(sig));
+        const activeMode = sig ? (sig.type === 'image' ? (sig.sigMode === 'upload' ? 'upload' : 'draw') : 'script') : 'script';
+
+        els.sigModeBtns.forEach((btn) => {
+          const active = btn.dataset.sigMode === activeMode;
+          btn.classList.toggle('bg-white', active);
+          btn.classList.toggle('text-slate-900', active);
+          btn.classList.toggle('shadow-sm', active);
+          btn.classList.toggle('text-slate-600', !active);
+        });
+
+        Object.entries(els.sigModePanels).forEach(([k, panel]) => {
+          panel.classList.toggle('hidden', k !== activeMode);
+        });
+
+        if (sig) {
+          els.sigScriptText.value = sig.value || '';
+          els.sigTiltRange.value = sig.tilt ?? -3;
+          els.sigTiltVal.textContent = `${sig.tilt ?? -3}°`;
+          els.sigScriptSizeRange.value = Math.min(140, Math.max(32, sig.size || 68));
+          els.sigScriptSizeVal.textContent = `${sig.size || 68} px`;
+          els.sigDrawHeightRange.value = sig.sigHeight || 110;
+          els.sigDrawHeightVal.textContent = `${sig.sigHeight || 110} px`;
+          els.sigUploadHeightRange.value = sig.sigHeight || 110;
+          els.sigUploadHeightVal.textContent = `${sig.sigHeight || 110} px`;
+          els.sigHostedUrlInput.value = sig.sigUrl || '';
+        }
+
+        renderSignatureFontCards();
+      }
+
+      // --- Interactive Signature Drawing Pad Logic ---
+      const padCtx = els.sigPadCanvas.getContext('2d');
+
+      function clearSignaturePad() {
+        padCtx.clearRect(0, 0, els.sigPadCanvas.width, els.sigPadCanvas.height);
+        state.padHasInk = false;
+      }
+
+      function getPadPoint(evt) {
+        const rect = els.sigPadCanvas.getBoundingClientRect();
+        return {
+          x: ((evt.clientX - rect.left) / rect.width) * els.sigPadCanvas.width,
+          y: ((evt.clientY - rect.top) / rect.height) * els.sigPadCanvas.height,
+        };
+      }
+
+      els.sigPadCanvas.addEventListener('pointerdown', (evt) => {
+        state.padDrawing = true;
+        state.padHasInk = true;
+        els.sigPadCanvas.setPointerCapture(evt.pointerId);
+        const pt = getPadPoint(evt);
+        state.padPoints = [pt];
+        padCtx.beginPath();
+        padCtx.fillStyle = state.padInkColor;
+        padCtx.arc(pt.x, pt.y, state.padStrokeWidth / 2, 0, Math.PI * 2);
+        padCtx.fill();
+      });
+
+      els.sigPadCanvas.addEventListener('pointermove', (evt) => {
+        if (!state.padDrawing) return;
+        const pt = getPadPoint(evt);
+        state.padPoints.push(pt);
+
+        padCtx.strokeStyle = state.padInkColor;
+        padCtx.lineWidth = state.padStrokeWidth;
+        padCtx.lineCap = 'round';
+        padCtx.lineJoin = 'round';
+
+        const len = state.padPoints.length;
+        if (len >= 3) {
+          const p0 = state.padPoints[len - 3];
+          const p1 = state.padPoints[len - 2];
+          const p2 = state.padPoints[len - 1];
+          const mid1 = { x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2 };
+          const mid2 = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+          padCtx.beginPath();
+          padCtx.moveTo(mid1.x, mid1.y);
+          padCtx.quadraticCurveTo(p1.x, p1.y, mid2.x, mid2.y);
+          padCtx.stroke();
+        } else if (len === 2) {
+          padCtx.beginPath();
+          padCtx.moveTo(state.padPoints[0].x, state.padPoints[0].y);
+          padCtx.lineTo(state.padPoints[1].x, state.padPoints[1].y);
+          padCtx.stroke();
+        }
+      });
+
+      function endPadStroke(evt) {
+        if (!state.padDrawing) return;
+        state.padDrawing = false;
+        state.padPoints = [];
+        try {
+          els.sigPadCanvas.releasePointerCapture(evt.pointerId);
+        } catch (_) {}
+      }
+      els.sigPadCanvas.addEventListener('pointerup', endPadStroke);
+      els.sigPadCanvas.addEventListener('pointercancel', endPadStroke);
+
+      /**
+       * Crops transparent excess padding around drawn signature and exports crisp PNG blob.
+       */
+      function extractTrimmedSignatureBlob() {
+        return new Promise((resolve) => {
+          const w = els.sigPadCanvas.width;
+          const h = els.sigPadCanvas.height;
+          const imgData = padCtx.getImageData(0, 0, w, h).data;
+
+          let minX = w, minY = h, maxX = 0, maxY = 0;
+          let found = false;
+          for (let y = 0; y < h; y++) {
+            for (let x = 0; x < w; x++) {
+              const alpha = imgData[(y * w + x) * 4 + 3];
+              if (alpha > 8) {
+                found = true;
+                if (x < minX) minX = x;
+                if (y < minY) minY = y;
+                if (x > maxX) maxX = x;
+                if (y > maxY) maxY = y;
+              }
+            }
+          }
+
+          if (!found) {
+            resolve(null);
+            return;
+          }
+
+          const pad = 12;
+          const sx = Math.max(0, minX - pad);
+          const sy = Math.max(0, minY - pad);
+          const sw = Math.min(w - sx, maxX - minX + pad * 2);
+          const sh = Math.min(h - sy, maxY - minY + pad * 2);
+
+          const trimmed = document.createElement('canvas');
+          trimmed.width = sw;
+          trimmed.height = sh;
+          trimmed.getContext('2d').drawImage(els.sigPadCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
+          trimmed.toBlob((blob) => resolve(blob), 'image/png');
+        });
+      }
+
+      // ============================================================
+      // 12. LAST ENTRIES HISTORY & CSV EXPORT
+      // ============================================================
+      function captureCurrentEntry({ silent = false } = {}) {
+        const values = {};
+        let nameVal = '';
+        let dateVal = '';
+        let sigVal = '';
+
+        state.fields.forEach((f) => {
+          const label = f.label || f.id;
+          const val = f.type === 'image' ? '[Handwritten PNG Signature]' : (f.value || '').trim();
+          values[label] = val;
+
+          const low = label.toLowerCase();
+          if (!nameVal && (f.role === 'name' || low.includes('name'))) nameVal = val;
+          if (!dateVal && (f.role === 'date' || low.includes('date'))) dateVal = val;
+          if (!sigVal && (f.role === 'signature' || low.includes('sign'))) sigVal = val;
+        });
+
+        const entry = {
+          id: 'ent_' + Date.now(),
+          timestamp: new Date().toISOString(),
+          name: nameVal || 'Untitled Recipient',
+          date: dateVal || '',
+          signature: sigVal || '',
+          fields: state.fields.map((f) => ({
+            id: f.id,
+            label: f.label,
+            value: f.value,
+          })),
+          summaryMap: values,
+        };
+
+        // Deduplicate exact back-to-back saves
+        const latest = state.history[0];
+        if (latest && JSON.stringify(latest.summaryMap) === JSON.stringify(entry.summaryMap)) {
+          latest.timestamp = entry.timestamp;
+        } else {
+          state.history.unshift(entry);
+          if (state.history.length > MAX_HISTORY_ENTRIES) {
+            state.history.length = MAX_HISTORY_ENTRIES;
+          }
+        }
+
+        persistHistory();
+        if (!silent) showToast(`Saved "${entry.name}" to Last Entries.`, 'success');
+      }
+
+      function formatEntryForCopy(entry) {
+        const lines = [];
+        Object.entries(entry.summaryMap || {}).forEach(([k, v]) => {
+          if (v) lines.push(`${k}: ${v}`);
+        });
+        lines.push(`Saved: ${new Date(entry.timestamp).toLocaleString()}`);
+        return lines.join('\n');
+      }
+
+      function restoreEntryToCanvas(entry) {
+        if (!entry) return;
+        (entry.fields || []).forEach((savedField) => {
+          const target =
+            state.fields.find((f) => f.id === savedField.id) ||
+            state.fields.find((f) => f.label.toLowerCase() === (savedField.label || '').toLowerCase());
+          if (target && target.type === 'text') {
+            target.value = savedField.value || '';
+          }
+        });
+        syncFieldEditor();
+        syncSignaturePanel();
+        renderActiveView();
+        persistStateDebounced();
+        showToast(`Restored "${entry.name}" onto certificate!`, 'success');
+      }
+
+      function exportHistoryAsCsv() {
+        if (!state.history.length) {
+          showToast('No saved entries to export yet.', 'warning');
+          return;
+        }
+        // Collect all unique field labels across history
+        const colSet = new Set(['Timestamp']);
+        state.history.forEach((e) => {
+          Object.keys(e.summaryMap || {}).forEach((k) => colSet.add(k));
+        });
+        const cols = Array.from(colSet);
+
+        const csvEscape = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const rows = [cols.map(csvEscape).join(',')];
+
+        state.history.forEach((e) => {
+          const row = cols.map((col) => {
+            if (col === 'Timestamp') return csvEscape(new Date(e.timestamp).toLocaleString());
+            return csvEscape((e.summaryMap && e.summaryMap[col]) || '');
+          });
+          rows.push(row.join(','));
+        });
+
+        const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `certifyzero-entries-${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast(`Exported ${state.history.length} entries to CSV!`, 'success');
+      }
+
+      function renderHistoryPanel() {
+        els.historyCountPill.textContent = String(state.history.length);
+        els.emptyHistoryMsg.classList.toggle('hidden', state.history.length > 0);
+        els.historyList.innerHTML = '';
+
+        state.history.forEach((entry) => {
+          const card = document.createElement('div');
+          card.className = 'p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2';
+          const dt = new Date(entry.timestamp).toLocaleString([], {
+            month: 'short',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+          });
+
+          const metaParts = [];
+          if (entry.date) metaParts.push(entry.date);
+          if (entry.signature) metaParts.push(`Sign: ${entry.signature}`);
+
+          card.innerHTML = `
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-slate-900 truncate">${escapeHtml(entry.name)}</div>
+                <div class="text-[11px] text-slate-500 truncate">${escapeHtml(metaParts.join(' · ') || 'Certificate entry')}</div>
+              </div>
+              <span class="text-[10px] text-slate-400 shrink-0">${escapeHtml(dt)}</span>
+            </div>
+            <div class="flex items-center gap-1.5 pt-1">
+              <button type="button" data-act="restore" class="flex-1 py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-brand-500 hover:bg-brand-600 text-white transition">Restore</button>
+              <button type="button" data-act="copy" class="flex-1 py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition">Copy Text</button>
+              <button type="button" data-act="delete" class="py-1.5 px-2.5 rounded-lg text-[11px] font-semibold text-red-600 hover:bg-red-50 transition">✕</button>
+            </div>
+          `;
+
+          card.querySelector('[data-act="restore"]').addEventListener('click', () => restoreEntryToCanvas(entry));
+          card.querySelector('[data-act="copy"]').addEventListener('click', () => {
+            if (copyToClipboard(formatEntryForCopy(entry))) {
+              showToast('Entry details copied!', 'success');
+            }
+          });
+          card.querySelector('[data-act="delete"]').addEventListener('click', () => {
+            state.history = state.history.filter((item) => item.id !== entry.id);
+            persistHistory();
+          });
+
+          els.historyList.appendChild(card);
+        });
+      }
+
+      // ============================================================
+      // 13. LEGAL NOTICE & GITHUB REPO MODALS
+      // ============================================================
+      function openLegalModal(fieldIdIfTriggered = null) {
+        state.pendingGoogleSansFieldId = fieldIdIfTriggered;
+        els.legalModeRadios.forEach((r) => {
+          r.checked = r.value === state.legalUsageMode;
+        });
+        syncLegalModeCards();
+        els.legalModal.classList.remove('hidden');
+      }
+
+      function closeLegalModal() {
+        els.legalModal.classList.add('hidden');
+        state.pendingGoogleSansFieldId = null;
+      }
+
+      function syncLegalModeCards() {
+        els.legalModeRadios.forEach((radio, i) => {
+          const card = els.legalModeCards[i];
+          if (!card) return;
+          card.classList.toggle('border-brand-500', radio.checked);
+          card.classList.toggle('bg-brand-50/40', radio.checked);
+          card.classList.toggle('border-slate-200', !radio.checked);
+          card.classList.toggle('bg-white', !radio.checked);
+        });
+      }
+
+      function openGitHubModal() {
+        const url = (state.githubRepoUrl || '').trim();
+        els.githubRepoInput.value = url;
+
+        if (url) {
+          els.githubSavedLinkBox.classList.remove('hidden');
+          els.githubSavedLinkText.textContent = url;
+          els.githubOpenExternalBtn.href = url;
+        } else {
+          els.githubSavedLinkBox.classList.add('hidden');
+        }
+
+        // In Recipient mode, hide edit controls if not previewing from creator
+        const canEdit = state.mode === 'creator' || state.enteredPreviewFromCreator;
+        els.githubEditorSection.classList.toggle('hidden', !canEdit);
+        els.btnSaveGitHubRepo.classList.toggle('hidden', !canEdit);
+
+        els.githubModal.classList.remove('hidden');
+      }
+
+      function handleGitHubButtonClick() {
+        const url = (state.githubRepoUrl || '').trim();
+        if (state.mode === 'recipient' && !state.enteredPreviewFromCreator && url) {
+          window.open(url, '_blank', 'noopener,noreferrer');
+          return;
+        }
+        openGitHubModal();
+      }
+
+      // ============================================================
+      // 14. CREATOR FIELD UI & QUICK-ADD PRESETS
+      // ============================================================
+      function getSelectedField() {
+        return state.fields.find((f) => f.id === state.selectedFieldId) || null;
+      }
+
+      function switchSidebarTab(tabName) {
+        state.activeTab = tabName;
+        els.sidebarTabs.forEach((btn) => {
+          const active = btn.dataset.tab === tabName;
+          btn.classList.toggle('bg-brand-500', active);
+          btn.classList.toggle('text-white', active);
+          btn.classList.toggle('shadow-sm', active);
+          btn.classList.toggle('text-slate-600', !active);
+          btn.classList.toggle('hover:bg-slate-100', !active);
+        });
+        Object.entries(els.tabPanels).forEach(([name, panel]) => {
+          panel.classList.toggle('hidden', name !== tabName);
+        });
+        if (tabName === 'signature') syncSignaturePanel();
+        if (tabName === 'history') renderHistoryPanel();
+      }
+
+      function addQuickPreDefaultField(kind) {
+        const isDarkBg = state.bgType === 'template' && state.templatePreset === 'hackathon';
+        const txtCol = isDarkBg ? '#f8fafc' : '#202124';
+        const mutedCol = isDarkBg ? '#cbd5e1' : '#475569';
+
+        const defs = {
+          name: {
+            role: 'name',
+            label: 'Participant Name',
+            value: 'Aarav Sharma',
+            placeholder: 'Enter your full name',
+            locked: false,
+            x: 50,
+            y: 52,
+            font: 'Google Sans',
+            weight: '700',
+            size: 92,
+            color: txtCol,
+            autoShrink: true,
+            maxWidth: 72,
+          },
+          date: {
+            role: 'date',
+            label: 'Date',
+            value: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }),
+            placeholder: 'Enter date',
+            locked: true,
+            x: 24,
+            y: 80.5,
+            font: 'Google Sans',
+            weight: '500',
+            size: 34,
+            color: mutedCol,
+            autoShrink: false,
+            maxWidth: 30,
+          },
+          signature: {
+            role: 'signature',
+            label: 'Signature',
+            sigMode: 'script',
+            value: 'Prabhnoor Singh',
+            placeholder: 'Authorised Signature',
+            locked: true,
+            x: 76,
+            y: 79.5,
+            font: 'Great Vibes',
+            weight: '400',
+            size: 68,
+            color: isDarkBg ? '#93c5fd' : '#1a365d',
+            tilt: -3,
+            autoShrink: false,
+            maxWidth: 32,
+          },
+          event: {
+            role: 'event',
+            label: 'Event / Course Title',
+            value: 'Gemini AI Campus Workshop 2026',
+            placeholder: 'Enter event title',
+            locked: true,
+            x: 50,
+            y: 71.5,
+            font: 'Google Sans',
+            weight: '600',
+            size: 36,
+            color: isDarkBg ? '#93c5fd' : '#1a73e8',
+            autoShrink: true,
+            maxWidth: 74,
+          },
+          college: {
+            role: 'college',
+            label: 'College / Institution',
+            value: 'Guru Nanak Dev University, Amritsar',
+            placeholder: 'Enter college or institution',
+            locked: false,
+            x: 50,
+            y: 63.5,
+            font: 'Google Sans',
+            weight: '500',
+            size: 32,
+            color: mutedCol,
+            autoShrink: true,
+            maxWidth: 70,
+          },
+          role: {
+            role: 'role',
+            label: 'Role / Award',
+            value: 'First Prize Winner',
+            placeholder: 'Enter role or award',
+            locked: true,
+            x: 50,
+            y: 41.5,
+            font: 'Google Sans',
+            weight: '700',
+            size: 34,
+            color: isDarkBg ? '#34d399' : '#15803d',
+            autoShrink: true,
+            maxWidth: 55,
+          },
+          certid: {
+            role: 'certid',
+            label: 'Certificate ID',
+            value: generateCertIdCode(),
+            placeholder: 'Certificate ID',
+            locked: true,
+            x: 84,
+            y: 92.5,
+            font: 'Space Grotesk',
+            weight: '600',
+            size: 22,
+            color: mutedCol,
+            autoShrink: false,
+            maxWidth: 28,
+          },
+        };
+
+        const d = defs[kind] || {
+          role: 'custom',
+          label: `Field ${state.fields.length + 1}`,
+          value: 'Custom Text',
+          placeholder: 'Enter text',
+          locked: false,
+          x: 50,
+          y: 45,
+          font: 'Plus Jakarta Sans',
+          weight: '600',
+          size: 40,
+          color: txtCol,
+          autoShrink: true,
+          maxWidth: 65,
+        };
+
+        const newField = {
+          id: 'f_' + Date.now() + '_' + Math.floor(Math.random() * 100),
+          type: 'text',
+          sigMode: d.sigMode || 'script',
+          align: 'center',
+          tilt: d.tilt || 0,
+          sigUrl: '',
+          sigImage: null,
+          sigHeight: 110,
+          ...d,
+        };
+
+        state.fields.push(newField);
+        state.selectedFieldId = newField.id;
+        renderFieldList();
+        syncFieldEditor();
+        renderActiveView();
+        persistStateDebounced();
+        showToast(`Added "${newField.label}" field.`, 'success');
+      }
+
+      function renderFieldList() {
+        els.fieldList.innerHTML = '';
+        state.fields.forEach((f) => {
+          const active = f.id === state.selectedFieldId;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium border transition ${
+            active
+              ? 'bg-brand-500 text-white border-brand-500 shadow-sm'
+              : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+          }`;
+          const icon = f.locked ? '🔒' : '✏️';
+          btn.innerHTML = `<span class="text-[11px]">${icon}</span><span>${escapeHtml(f.label || 'Field')}</span>`;
+          btn.addEventListener('click', () => {
+            state.selectedFieldId = f.id;
+            renderFieldList();
+            syncFieldEditor();
+            renderActiveView();
+          });
+          els.fieldList.appendChild(btn);
+        });
+      }
+
+      function syncFieldEditor() {
+        const f = getSelectedField();
+        if (!f) {
+          els.fieldEditor.classList.add('hidden');
+          els.noFieldSelectedMsg.classList.remove('hidden');
+          return;
+        }
+        els.fieldEditor.classList.remove('hidden');
+        els.noFieldSelectedMsg.classList.add('hidden');
+
+        els.editLocked.checked = Boolean(f.locked);
+        els.lockIconPreview.textContent = f.locked ? '🔒' : '🔓';
+        els.lockStatusTitle.textContent = f.locked ? 'Locked by Organizer' : 'Editable by Recipient';
+        els.lockStatusDesc.textContent = f.locked
+          ? 'Hidden from friend form — prints your exact value'
+          : 'Friends can enter their own value in Friend View';
+
+        els.editLabel.value = f.label || '';
+        els.coordReadout.textContent = `${f.x.toFixed(1)}%, ${f.y.toFixed(1)}%`;
+
+        const isImg = f.type === 'image';
+        els.textValueRow.classList.toggle('hidden', isImg);
+        els.textStyleControls.classList.toggle('hidden', isImg);
+        els.sigImageShortcutNote.classList.toggle('hidden', !isImg);
+
+        if (!isImg) {
+          const isCertId = f.role === 'certid' || (f.label || '').toLowerCase().includes('id');
+          els.btnGenerateCertId.classList.toggle('hidden', !isCertId);
+          els.editValueLabel.textContent = f.locked ? 'Locked Organizer Value' : 'Sample Preview Text';
+          els.editValue.value = f.value || '';
+          els.editFont.value = f.font || 'Google Sans';
+          els.editWeight.value = String(f.weight || '600');
+          els.editSizeRange.value = Math.min(180, f.size || 48);
+          els.editSizeNum.value = f.size || 48;
+          els.editColor.value = f.color || '#202124';
+          els.editColorHex.textContent = (f.color || '#202124').toUpperCase();
+
+          els.editAutoShrink.checked = Boolean(f.autoShrink);
+          els.maxWidthControlWrap.classList.toggle('hidden', !f.autoShrink);
+          els.editMaxWidthRange.value = f.maxWidth || 72;
+          els.editMaxWidthVal.textContent = `${f.maxWidth || 72}%`;
+
+          els.alignBtns.forEach((btn) => {
+            const on = btn.dataset.align === (f.align || 'center');
+            btn.classList.toggle('bg-white', on);
+            btn.classList.toggle('text-slate-900', on);
+            btn.classList.toggle('shadow-sm', on);
+            btn.classList.toggle('text-slate-600', !on);
+          });
+        }
+      }
+
+      function syncPresetButtons() {
+        els.presetBtns.forEach((btn) => {
+          const active = btn.dataset.preset === state.templatePreset;
+          btn.classList.toggle('bg-brand-50', active);
+          btn.classList.toggle('border-brand-500', active);
+          btn.classList.toggle('text-brand-700', active);
+          btn.classList.toggle('bg-white', !active);
+          btn.classList.toggle('border-slate-200', !active);
+          btn.classList.toggle('text-slate-700', !active);
+        });
+      }
+
+      // ============================================================
+      // 15. SHAREABLE LINK (#data=...) ENCODE / DECODE
+      // ============================================================
+      function encodeShareHash() {
+        const payload = {
+          v: 3,
+          tpl: state.templatePreset,
+          img: state.bgType === 'hosted' ? state.hostedImagePath : (state.hostedImagePath || ''),
+          fnt: state.hostedFontPath || DEFAULT_HOSTED_FONT,
+          gh: (state.githubRepoUrl || '').trim(),
+          w: state.canvasWidth,
+          h: state.canvasHeight,
+          f: state.fields.map((f) => ({
+            r: f.role || '',
+            l: f.label,
+            tp: f.type === 'image' ? 'i' : 't',
+            v: f.locked ? f.value : '',
+            p: f.placeholder || `Enter ${f.label}`,
+            lk: f.locked ? 1 : 0,
+            x: Math.round(f.x * 10) / 10,
+            y: Math.round(f.y * 10) / 10,
+            fn: f.font,
+            wt: f.weight,
+            s: f.size,
+            c: f.color,
+            a: f.align,
+            as: f.autoShrink ? 1 : 0,
+            mw: f.maxWidth,
+            tl: f.tilt || 0,
+            su: f.type === 'image' ? (f.sigUrl || '') : '',
+            sh: f.type === 'image' ? (f.sigHeight || 110) : 0,
+          })),
+        };
+        const json = JSON.stringify(payload);
+        if (window.LZString && typeof window.LZString.compressToEncodedURIComponent === 'function') {
+          return window.LZString.compressToEncodedURIComponent(json);
+        }
+        return 'b64_' + encodeURIComponent(btoa(unescape(encodeURIComponent(json))));
+      }
+
+      function decodeShareHash(raw) {
+        try {
+          let json = '';
+          if (raw.startsWith('b64_')) {
+            json = decodeURIComponent(escape(atob(decodeURIComponent(raw.slice(4)))));
+          } else if (window.LZString) {
+            json = window.LZString.decompressFromEncodedURIComponent(raw);
+          }
+          const parsed = JSON.parse(json);
+          return parsed && Array.isArray(parsed.f) ? parsed : null;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function copyShareableLink() {
+        const compressed = encodeShareHash();
+        const baseUrl = window.location.href.split('#')[0];
+        const fullUrl = `${baseUrl}#data=${compressed}`;
+
+        els.shareLinkInput.value = fullUrl;
+        els.shareLinkBox.classList.remove('hidden');
+        els.shareLocalHint.classList.toggle('hidden', !(state.bgType === 'local' && !state.hostedImagePath));
+
+        if (copyToClipboard(fullUrl)) {
+          showToast('Shareable link copied to clipboard!', 'success');
+        } else {
+          showToast('Shareable link generated below — ready to copy.', 'info');
+        }
+      }
+
+      // ============================================================
+      // 16. HIGH-RES PNG & PDF EXPORTS
+      // ============================================================
+      function validateRecipientInputs() {
+        if (state.mode !== 'recipient') return true;
+        const missing = state.fields.find((f) => !f.locked && f.type === 'text' && !(f.value || '').trim());
+        if (missing) {
+          showToast(`Please enter your ${missing.label} before downloading.`, 'warning');
+          const el = els.recipientFormFields.querySelector(`[data-field-id="${missing.id}"]`);
+          if (el) el.focus();
+          return false;
+        }
+        return true;
+      }
+
+      function buildSafeFilename() {
+        const primary = state.fields.find((f) => !f.locked && f.value) || state.fields[0];
+        const slug = (primary?.value || 'certificate')
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '');
+        return `${slug || 'certificate'}-certificate`;
+      }
+
+      function createExportCanvas() {
+        const off = document.createElement('canvas');
+        off.width = state.canvasWidth;
+        off.height = state.canvasHeight;
+        renderCanvas(off, { showEditorGuides: false, isCleanExport: true });
+        return off;
+      }
+
+      function downloadPNG() {
+        if (!validateRecipientInputs()) return;
+        try {
+          const clean = createExportCanvas();
+          const url = clean.toDataURL('image/png', 1.0);
+          const a = document.createElement('a');
+          a.download = `${buildSafeFilename()}.png`;
+          a.href = url;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          captureCurrentEntry({ silent: true });
+          showToast(`High-Res PNG downloaded (${state.canvasWidth}×${state.canvasHeight}px)!`, 'success');
+        } catch (err) {
+          console.error(err);
+          showToast(
+            'Export blocked by remote image CORS (e.g., Google Drive). Upload locally or place certificate.jpg in your GitHub/localhost folder.',
+            'error'
+          );
+        }
+      }
+
+      function downloadPDF() {
+        if (!validateRecipientInputs()) return;
+        try {
+          if (!window.jspdf || !window.jspdf.jsPDF) {
+            showToast('PDF engine is loading. Try again in a moment.', 'warning');
+            return;
+          }
+          const clean = createExportCanvas();
+          const w = clean.width;
+          const h = clean.height;
+          const usePng = w * h <= 4500000;
+          const dataUrl = clean.toDataURL(usePng ? 'image/png' : 'image/jpeg', 0.96);
+
+          const { jsPDF } = window.jspdf;
+          const pdf = new jsPDF({
+            orientation: w >= h ? 'landscape' : 'portrait',
+            unit: 'px',
+            format: [w, h],
+            hotfixes: ['px_scaling'],
+          });
+          pdf.addImage(dataUrl, usePng ? 'PNG' : 'JPEG', 0, 0, w, h);
+          pdf.save(`${buildSafeFilename()}.pdf`);
+          captureCurrentEntry({ silent: true });
+          showToast('Print-ready PDF downloaded!', 'success');
+        } catch (err) {
+          console.error(err);
+          showToast(
+            'PDF export blocked by remote image CORS (e.g., Google Drive). Upload locally or place certificate.jpg in your GitHub/localhost folder.',
+            'error'
+          );
+        }
+      }
+
+      // ============================================================
+      // 17. FRIEND / RECIPIENT VIEW SWITCHING
+      // ============================================================
+      function enterRecipientMode({ fromCreatorPreview = false } = {}) {
+        state.mode = 'recipient';
+        state.enteredPreviewFromCreator = fromCreatorPreview;
+
+        els.creatorView.classList.add('hidden');
+        els.creatorHeaderActions.classList.add('hidden');
+        els.recipientView.classList.remove('hidden');
+        els.recipientHeaderActions.classList.remove('hidden');
+        els.btnBackToEditor.classList.toggle('hidden', !fromCreatorPreview);
+
+        buildRecipientForm();
+        renderActiveView();
+      }
+
+      function enterCreatorMode() {
+        state.mode = 'creator';
+        state.enteredPreviewFromCreator = false;
+        if (window.location.hash.includes('data=')) {
+          try {
+            history.replaceState(null, '', window.location.pathname + window.location.search);
+          } catch (_) {
+            window.location.hash = '';
+          }
+        }
+        els.recipientView.classList.add('hidden');
+        els.recipientHeaderActions.classList.add('hidden');
+        els.creatorView.classList.remove('hidden');
+        els.creatorHeaderActions.classList.remove('hidden');
+
+        renderFieldList();
+        syncFieldEditor();
+        renderActiveView();
+      }
+
+      function buildRecipientForm() {
+        els.recipientFormFields.innerHTML = '';
+        const editable = state.fields.filter((f) => !f.locked && f.type === 'text');
+        els.recipientNoEditableMsg.classList.toggle('hidden', editable.length > 0);
+
+        editable.forEach((f) => {
+          const wrap = document.createElement('div');
+          const label = document.createElement('label');
+          label.className = 'block text-xs font-semibold text-slate-700 mb-1.5';
+          label.textContent = f.label || 'Details';
+
+          const input = document.createElement('input');
+          input.type = 'text';
+          input.dataset.fieldId = f.id;
+          input.value = f.value || '';
+          input.placeholder = f.placeholder || `Enter your ${(f.label || 'details').toLowerCase()}`;
+          input.className =
+            'w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 transition';
+
+          input.addEventListener('input', (e) => {
+            f.value = e.target.value;
+            renderActiveView();
+          });
+
+          wrap.appendChild(label);
+          wrap.appendChild(input);
+          els.recipientFormFields.appendChild(wrap);
+        });
+      }
+
+      // ============================================================
+      // 18. CANVAS DRAG, ZOOM & KEYBOARD NUDGE
+      // ============================================================
+      function applyZoom() {
+        if (state.zoomLevel === 0) {
+          els.zoomLabel.textContent = 'Fit';
+          els.certCanvas.style.width = '';
+          els.certCanvas.classList.add('w-full', 'max-h-[68vh]');
+          els.canvasViewport.classList.add('items-center', 'justify-center');
+        } else {
+          els.zoomLabel.textContent = `${state.zoomLevel}%`;
+          els.certCanvas.classList.remove('w-full', 'max-h-[68vh]');
+          els.certCanvas.style.width = `${state.zoomLevel}%`;
+          els.canvasViewport.classList.remove('items-center', 'justify-center');
+        }
+      }
+
+      function getCanvasPoint(evt) {
+        const rect = els.certCanvas.getBoundingClientRect();
+        return {
+          x: (evt.clientX - rect.left) * (els.certCanvas.width / rect.width),
+          y: (evt.clientY - rect.top) * (els.certCanvas.height / rect.height),
+        };
+      }
+
+      function hitTestField(px, py) {
+        for (let i = state.fields.length - 1; i >= 0; i--) {
+          const f = state.fields[i];
+          const b = state.fieldBoxes[f.id];
+          if (b && px >= b.left && px <= b.left + b.width && py >= b.top && py <= b.top + b.height) {
+            return f;
+          }
+        }
+        return null;
+      }
+
+      els.certCanvas.addEventListener('pointerdown', (evt) => {
+        if (state.mode !== 'creator') return;
+        const pt = getCanvasPoint(evt);
+        const hit = hitTestField(pt.x, pt.y);
+        if (hit) {
+          state.selectedFieldId = hit.id;
+          state.draggingId = hit.id;
+          state.dragOffsetX = pt.x - (hit.x / 100) * state.canvasWidth;
+          state.dragOffsetY = pt.y - (hit.y / 100) * state.canvasHeight;
+          els.certCanvas.setPointerCapture(evt.pointerId);
+          renderFieldList();
+          syncFieldEditor();
+          if (state.activeTab === 'signature') syncSignaturePanel();
+          renderActiveView();
+        }
+      });
+
+      els.certCanvas.addEventListener('pointermove', (evt) => {
+        if (state.mode !== 'creator' || !state.draggingId) return;
+        const f = state.fields.find((item) => item.id === state.draggingId);
+        if (!f) return;
+
+        const pt = getCanvasPoint(evt);
+        let nx = Math.max(2, Math.min(98, ((pt.x - state.dragOffsetX) / state.canvasWidth) * 100));
+        let ny = Math.max(2, Math.min(98, ((pt.y - state.dragOffsetY) / state.canvasHeight) * 100));
+
+        if (Math.abs(nx - 50) < 1.1) {
+          nx = 50;
+          state.snapX = true;
+        } else {
+          state.snapX = false;
+        }
+        if (Math.abs(ny - 50) < 1.1) {
+          ny = 50;
+          state.snapY = true;
+        } else {
+          state.snapY = false;
+        }
+
+        f.x = nx;
+        f.y = ny;
+        els.coordReadout.textContent = `${f.x.toFixed(1)}%, ${f.y.toFixed(1)}%`;
+        renderActiveView();
+      });
+
+      function stopCanvasDrag(evt) {
+        if (!state.draggingId) return;
+        state.draggingId = null;
+        state.snapX = false;
+        state.snapY = false;
+        try {
+          els.certCanvas.releasePointerCapture(evt.pointerId);
+        } catch (_) {}
+        renderActiveView();
+        persistStateDebounced();
+      }
+      els.certCanvas.addEventListener('pointerup', stopCanvasDrag);
+      els.certCanvas.addEventListener('pointercancel', stopCanvasDrag);
+
+      function nudgeSelectedField(dir, step = 0.5) {
+        const f = getSelectedField();
+        if (!f) return;
+        if (dir === 'left') f.x = Math.max(2, f.x - step);
+        if (dir === 'right') f.x = Math.min(98, f.x + step);
+        if (dir === 'up') f.y = Math.max(2, f.y - step);
+        if (dir === 'down') f.y = Math.min(98, f.y + step);
+        els.coordReadout.textContent = `${f.x.toFixed(1)}%, ${f.y.toFixed(1)}%`;
+        renderActiveView();
+        persistStateDebounced();
+      }
+
+      document.addEventListener('keydown', (evt) => {
+        if (state.mode !== 'creator') return;
+        const tag = (evt.target && evt.target.tagName) || '';
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return;
+        if (!els.legalModal.classList.contains('hidden') || !els.githubModal.classList.contains('hidden')) return;
+
+        const step = evt.shiftKey ? 2 : 0.4;
+        if (evt.key === 'ArrowLeft') { evt.preventDefault(); nudgeSelectedField('left', step); }
+        if (evt.key === 'ArrowRight') { evt.preventDefault(); nudgeSelectedField('right', step); }
+        if (evt.key === 'ArrowUp') { evt.preventDefault(); nudgeSelectedField('up', step); }
+        if (evt.key === 'ArrowDown') { evt.preventDefault(); nudgeSelectedField('down', step); }
+      });
+
+      // ============================================================
+      // 19. EVENT WIRING
+      // ============================================================
+      // Sidebar Tabs
+      els.sidebarTabs.forEach((btn) => {
+        btn.addEventListener('click', () => switchSidebarTab(btn.dataset.tab));
+      });
+
+      // Quick History Bar
+      els.btnQuickLoadLast.addEventListener('click', () => {
+        if (!state.history.length) {
+          showToast('No saved entries yet. Download a certificate or click + Save Entry first.', 'info');
+          return;
+        }
+        restoreEntryToCanvas(state.history[0]);
+      });
+
+      els.btnQuickCopyLast.addEventListener('click', () => {
+        if (!state.history.length) {
+          showToast('No saved entries to copy yet.', 'info');
+          return;
+        }
+        if (copyToClipboard(formatEntryForCopy(state.history[0]))) {
+          showToast(`Copied details for "${state.history[0].name}"!`, 'success');
+        }
+      });
+
+      els.btnSaveSnapshotNow.addEventListener('click', () => captureCurrentEntry({ silent: false }));
+
+      // Template Presets
+      els.presetBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const preset = btn.dataset.preset;
+          state.templatePreset = preset;
+          syncPresetButtons();
+
+          // Adapt default text colors cleanly when using built-in templates
+          if (state.bgType === 'template') {
+            const isDark = preset === 'hackathon';
+            state.fields.forEach((f) => {
+              if (f.role === 'name') f.color = isDark ? '#f8fafc' : '#202124';
+              if (f.role === 'date') f.color = isDark ? '#cbd5e1' : '#3c4043';
+              if (f.role === 'signature') f.color = isDark ? '#93c5fd' : '#1a365d';
+            });
+            syncFieldEditor();
+          }
+          renderActiveView();
+          persistStateDebounced();
+        });
+      });
+
+      els.btnUseBuiltInBg.addEventListener('click', () => {
+        state.bgType = 'template';
+        state.loadedImage = null;
+        state.localImageName = '';
+        state.canvasWidth = BASE_WIDTH;
+        state.canvasHeight = BASE_HEIGHT;
+        els.certUploadLabel.textContent = 'Upload Certificate JPG / PNG';
+        updateResolutionBadges();
+        renderActiveView();
+        persistStateDebounced();
+        showToast('Switched to built-in certificate template.', 'info');
+      });
+
+      // Local Certificate Image Upload -> Persist Blob in IndexedDB
+      els.certImageUpload.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const img = await blobToImage(file);
+          state.localImageName = file.name;
+          els.certUploadLabel.textContent = file.name;
+          applyBackgroundImage(img, 'local');
+          await idbPut('certImage', { blob: file, name: file.name });
+          showToast(`Saved "${file.name}" (${img.naturalWidth}×${img.naturalHeight}px) in browser!`, 'success');
+        } catch (err) {
+          console.error(err);
+          showToast('Could not read uploaded image file.', 'error');
+        }
+      });
+
+      // Local Custom Font Upload -> Persist Buffer in IndexedDB
+      els.fontFileUpload.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const buffer = await file.arrayBuffer();
+          await registerCustomFontBuffer(buffer, file.name);
+          await idbPut('customFont', { blob: file, name: file.name });
+          state.hostedFontPath = `./${file.name}`;
+          persistStateDebounced();
+          showToast(`Font "${file.name}" saved locally & applied!`, 'success');
+        } catch (err) {
+          console.error(err);
+          showToast('Could not load font. Please upload a valid .ttf, .otf, or .woff2 file.', 'error');
+        }
+      });
+
+      // Advanced Hosted / Drive Image Loader
+      els.btnLoadHostedImage.addEventListener('click', () => loadHostedImage(els.hostedImagePathInput.value, { silent: false }));
+      els.hostedImagePathInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') loadHostedImage(els.hostedImagePathInput.value, { silent: false });
+      });
+
+      // Quick Add Fields
+      els.quickFieldChips.forEach((chip) => {
+        chip.addEventListener('click', () => addQuickPreDefaultField(chip.dataset.quickField));
+      });
+      els.btnAddCustomField.addEventListener('click', () => addQuickPreDefaultField('custom'));
+
+      // Field Inspector Inputs
+      els.editLocked.addEventListener('change', (e) => {
+        const f = getSelectedField();
+        if (!f) return;
+        f.locked = e.target.checked;
+        renderFieldList();
+        syncFieldEditor();
+        renderActiveView();
+        persistStateDebounced();
+      });
+
+      els.editLabel.addEventListener('input', (e) => {
+        const f = getSelectedField();
+        if (!f) return;
+        f.label = e.target.value;
+        renderFieldList();
+        renderActiveView();
+        persistStateDebounced();
+      });
+
+      els.editValue.addEventListener('input', (e) => {
+        const f = getSelectedField();
+        if (!f) return;
+        f.value = e.target.value;
+        renderActiveView();
+        persistStateDebounced();
+      });
+
+      els.btnGenerateCertId.addEventListener('click', () => {
+        const f = getSelectedField();
+        if (!f) return;
+        f.value = generateCertIdCode();
+        els.editValue.value = f.value;
+        renderActiveView();
+        persistStateDebounced();
+      });
+
+      els.btnJumpToSigTab.addEventListener('click', () => switchSidebarTab('signature'));
+
+      els.editFont.addEventListener('change', async (e) => {
+        const f = getSelectedField();
+        if (!f) return;
+        const chosen = e.target.value;
+
+        // Trigger Google Sans & GSA Legal Notice Modal if user selects Google Sans and hasn't acknowledged yet
+        if (chosen === 'Google Sans' && !state.legalAcknowledged) {
+          f.font = chosen;
+          openLegalModal(f.id);
+        } else {
+          f.font = chosen;
+        }
+
+        try {
+          if (chosen !== 'UploadedCustomFont') {
+            await document.fonts.load(`${f.weight || '600'} 40px "${chosen}"`);
+          }
+        } catch (_) {}
+        renderActiveView();
+        persistStateDebounced();
+      });
+
+      els.editWeight.addEventListener('change', (e) => {
+        const f = getSelectedField();
+        if (!f) return;
+        f.weight = e.target.value;
+        renderActiveView();
+        persistStateDebounced();
+      });
+
+      els.editSizeRange.addEventListener('input', (e) => {
+        const f = getSelectedField();
+        if (!f) return;
+        f.size = Number(e.target.value);
+        els.editSizeNum.value = f.size;
+        renderActiveView();
+        persistStateDebounced();
+      });
+
+      els.editSizeNum.addEventListener('input', (e) => {
+        const f = getSelectedField();
+        if (!f) return;
+        f.size = Math.max(12, Math.min(280, Number(e.target.value) || 32));
+        els.editSizeRange.value = Math.min(180, f.size);
+        renderActiveView();
+        persistStateDebounced();
+      });
+
+      els.editColor.addEventListener('input', (e) => {
+        const f = getSelectedField();
+        if (!f) return;
+        f.color = e.target.value;
+        els.editColorHex.textContent = f.color.toUpperCase();
+        renderActiveView();
+        persistStateDebounced();
+      });
+
+      els.alignBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const f = getSelectedField();
+          if (!f) return;
+          f.align = btn.dataset.align;
+          syncFieldEditor();
+          renderActiveView();
+          persistStateDebounced();
+        });
+      });
+
+      els.editAutoShrink.addEventListener('change', (e) => {
+        const f = getSelectedField();
+        if (!f) return;
+        f.autoShrink = e.target.checked;
+        els.maxWidthControlWrap.classList.toggle('hidden', !f.autoShrink);
+        renderActiveView();
+        persistStateDebounced();
+      });
+
+      els.editMaxWidthRange.addEventListener('input', (e) => {
+        const f = getSelectedField();
+        if (!f) return;
+        f.maxWidth = Number(e.target.value);
+        els.editMaxWidthVal.textContent = `${f.maxWidth}%`;
+        renderActiveView();
+        persistStateDebounced();
+      });
+
+      els.nudgeBtns.forEach((btn) => {
+        btn.addEventListener('click', () => nudgeSelectedField(btn.dataset.nudge, 0.5));
+      });
+
+      els.btnCenterX.addEventListener('click', () => {
+        const f = getSelectedField();
+        if (!f) return;
+        f.x = 50;
+        syncFieldEditor();
+        renderActiveView();
+        persistStateDebounced();
+      });
+
+      els.btnDeleteField.addEventListener('click', () => {
+        if (!state.selectedFieldId) return;
+        state.fields = state.fields.filter((f) => f.id !== state.selectedFieldId);
+        state.selectedFieldId = state.fields[0]?.id || null;
+        renderFieldList();
+        syncFieldEditor();
+        renderActiveView();
+        persistStateDebounced();
+      });
+
+      // Signature Panel Controls
+      els.btnEnsureSigField.addEventListener('click', () => {
+        ensureSignatureField();
+        syncSignaturePanel();
+      });
+
+      els.sigModeBtns.forEach((btn) => {
+        btn.addEventListener('click', () => setSignaturePanelMode(btn.dataset.sigMode));
+      });
+
+      els.sigScriptText.addEventListener('input', (e) => {
+        const sig = ensureSignatureField();
+        sig.type = 'text';
+        sig.sigMode = 'script';
+        sig.value = e.target.value;
+        renderSignatureFontCards();
+        renderActiveView();
+        persistStateDebounced();
+      });
+
+      els.inkPresetBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const sig = ensureSignatureField();
+          sig.color = btn.dataset.ink;
+          renderSignatureFontCards();
+          syncFieldEditor();
+          renderActiveView();
+          persistStateDebounced();
+        });
+      });
+
+      els.sigTiltRange.addEventListener('input', (e) => {
+        const sig = ensureSignatureField();
+        sig.tilt = Number(e.target.value);
+        els.sigTiltVal.textContent = `${sig.tilt}°`;
+        renderActiveView();
+        persistStateDebounced();
+      });
+
+      els.sigScriptSizeRange.addEventListener('input', (e) => {
+        const sig = ensureSignatureField();
+        sig.size = Number(e.target.value);
+        els.sigScriptSizeVal.textContent = `${sig.size} px`;
+        syncFieldEditor();
+        renderActiveView();
+        persistStateDebounced();
+      });
+
+      els.padInkBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.padInkColor = btn.dataset.padInk;
+          els.padInkBtns.forEach((b) => b.classList.remove('ring-2', 'ring-offset-1', 'ring-brand-500'));
+          btn.classList.add('ring-2', 'ring-offset-1', 'ring-brand-500');
+        });
+      });
+
+      els.padStrokeWidth.addEventListener('input', (e) => {
+        state.padStrokeWidth = Number(e.target.value);
+      });
+
+      els.btnClearSigPad.addEventListener('click', clearSignaturePad);
+
+      els.btnApplyDrawnSig.addEventListener('click', async () => {
+        if (!state.padHasInk) {
+          showToast('Draw your signature on the pad first.', 'warning');
+          return;
+        }
+        const blob = await extractTrimmedSignatureBlob();
+        if (!blob) {
+          showToast('Draw your signature on the pad first.', 'warning');
+          return;
+        }
+        const img = await blobToImage(blob);
+        const sig = ensureSignatureField();
+        sig.type = 'image';
+        sig.sigMode = 'draw';
+        sig.sigImage = img;
+        await idbPut(`sig_${sig.id}`, { blob, name: 'drawn-signature.png' });
+        syncFieldEditor();
+        renderActiveView();
+        persistStateDebounced();
+        showToast('Drawn signature applied & saved locally!', 'success');
+      });
+
+      function updateSigImageHeight(val) {
+        const sig = ensureSignatureField();
+        sig.sigHeight = Number(val);
+        els.sigDrawHeightRange.value = sig.sigHeight;
+        els.sigDrawHeightVal.textContent = `${sig.sigHeight} px`;
+        els.sigUploadHeightRange.value = sig.sigHeight;
+        els.sigUploadHeightVal.textContent = `${sig.sigHeight} px`;
+        renderActiveView();
+        persistStateDebounced();
+      }
+      els.sigDrawHeightRange.addEventListener('input', (e) => updateSigImageHeight(e.target.value));
+      els.sigUploadHeightRange.addEventListener('input', (e) => updateSigImageHeight(e.target.value));
+
+      els.signaturePngUpload.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const img = await blobToImage(file);
+          const sig = ensureSignatureField();
+          sig.type = 'image';
+          sig.sigMode = 'upload';
+          sig.sigImage = img;
+          els.sigUploadLabel.textContent = file.name;
+          await idbPut(`sig_${sig.id}`, { blob: file, name: file.name });
+          syncFieldEditor();
+          renderActiveView();
+          persistStateDebounced();
+          showToast(`Signature PNG "${file.name}" saved locally!`, 'success');
+        } catch (_) {
+          showToast('Could not read uploaded signature PNG.', 'error');
+        }
+      });
+
+      els.btnLoadSigHostedUrl.addEventListener('click', () => {
+        const url = (els.sigHostedUrlInput.value || '').trim();
+        if (!url) return;
+        const sig = ensureSignatureField();
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          sig.type = 'image';
+          sig.sigMode = 'upload';
+          sig.sigUrl = url;
+          sig.sigImage = img;
+          renderActiveView();
+          persistStateDebounced();
+          showToast('Hosted signature PNG loaded!', 'success');
+        };
+        img.onerror = () => showToast('Could not load signature PNG URL.', 'error');
+        img.src = url;
+      });
+
+      // History Controls
+      els.btnExportHistoryCsv.addEventListener('click', exportHistoryAsCsv);
+      els.btnClearAllHistory.addEventListener('click', () => {
+        if (!state.history.length) return;
+        openConfirmModal(
+          'Clear Last Entries History?',
+          'This will permanently remove all saved recipient entries from this browser.',
+          () => {
+            state.history = [];
+            persistHistory();
+            showToast('Last Entries history cleared.', 'info');
+          }
+        );
+      });
+
+      // Reset Workspace
+      els.btnResetWorkspace.addEventListener('click', () => {
+        openConfirmModal(
+          'Reset Local Workspace?',
+          'Clears your saved certificate image, custom font, drawn signature, and layout settings from browser storage.',
+          async () => {
+            localStorage.removeItem(LS_STATE_KEY);
+            await idbClearAll();
+            window.location.reload();
+          }
+        );
+      });
+
+      // Zoom
+      els.btnZoomIn.addEventListener('click', () => {
+        state.zoomLevel = state.zoomLevel === 0 ? 125 : Math.min(250, state.zoomLevel + 25);
+        applyZoom();
+      });
+      els.btnZoomOut.addEventListener('click', () => {
+        if (state.zoomLevel === 0) return;
+        state.zoomLevel = state.zoomLevel <= 100 ? 0 : state.zoomLevel - 25;
+        applyZoom();
+      });
+      els.btnZoomReset.addEventListener('click', () => {
+        state.zoomLevel = 0;
+        applyZoom();
+      });
+
+      // Share, Preview & Exports
+      els.btnHeaderCopyLink.addEventListener('click', copyShareableLink);
+      els.btnSidebarCopyLink.addEventListener('click', copyShareableLink);
+      els.btnCopyAgain.addEventListener('click', () => {
+        if (copyToClipboard(els.shareLinkInput.value)) showToast('Link copied!', 'success');
+      });
+
+      els.btnPreviewFriend.addEventListener('click', () => enterRecipientMode({ fromCreatorPreview: true }));
+      els.btnBackToEditor.addEventListener('click', enterCreatorMode);
+      els.btnCreateOwn.addEventListener('click', enterCreatorMode);
+
+      els.btnCreatorDownloadPng.addEventListener('click', downloadPNG);
+      els.btnCreatorDownloadPdf.addEventListener('click', downloadPDF);
+      els.btnRecipientDownloadPng.addEventListener('click', downloadPNG);
+      els.btnRecipientDownloadPdf.addEventListener('click', downloadPDF);
+
+      // Legal Modal Listeners
+      els.btnOpenLegalTop.addEventListener('click', () => openLegalModal(null));
+      els.btnFooterLegal.addEventListener('click', () => openLegalModal(null));
+      els.btnCloseLegalModal.addEventListener('click', closeLegalModal);
+      els.legalModeRadios.forEach((r) => r.addEventListener('change', syncLegalModeCards));
+
+      els.btnAcceptGoogleSans.addEventListener('click', () => {
+        const selectedMode = Array.from(els.legalModeRadios).find((r) => r.checked)?.value || 'gsa';
+        state.legalUsageMode = selectedMode;
+        state.legalAcknowledged = true;
+        closeLegalModal();
+        persistStateDebounced();
+        renderActiveView();
+        showToast(
+          selectedMode === 'gsa'
+            ? 'Google Sans active for Authorised GSA Event.'
+            : 'Google Sans active under SIL OFL 1.1 (Independent Event).',
+          'success'
+        );
+      });
+
+      els.btnSwitchToJakarta.addEventListener('click', () => {
+        const targetId = state.pendingGoogleSansFieldId;
+        state.fields.forEach((f) => {
+          if (!targetId || f.id === targetId || f.font === 'Google Sans') {
+            if (f.font === 'Google Sans') f.font = 'Plus Jakarta Sans';
+          }
+        });
+        state.legalUsageMode = 'independent';
+        closeLegalModal();
+        syncFieldEditor();
+        renderActiveView();
+        persistStateDebounced();
+        showToast('Switched to Plus Jakarta Sans (100% open-source alternative).', 'info');
+      });
+
+      // GitHub Repo Modal Listeners
+      els.btnHeaderGitHub.addEventListener('click', handleGitHubButtonClick);
+      els.btnFooterGitHub.addEventListener('click', handleGitHubButtonClick);
+      els.btnRecipientVerifyGitHub.addEventListener('click', handleGitHubButtonClick);
+      els.btnCloseGitHubModal.addEventListener('click', () => els.githubModal.classList.add('hidden'));
+      els.btnCancelGitHubModal.addEventListener('click', () => els.githubModal.classList.add('hidden'));
+
+      els.btnSaveGitHubRepo.addEventListener('click', () => {
+        const val = (els.githubRepoInput.value || '').trim();
+        if (val && !/^https?:\/\//i.test(val)) {
+          showToast('Please enter a full URL starting with https://github.com/...', 'warning');
+          return;
+        }
+        state.githubRepoUrl = val;
+        persistStateNow();
+        els.githubModal.classList.add('hidden');
+        showToast(val ? 'GitHub repository URL saved!' : 'GitHub repository URL cleared.', 'success');
+      });
+
+      // Setup Modal Listeners
+      els.btnOpenSetupTop.addEventListener('click', () => els.setupModal.classList.remove('hidden'));
+      els.btnFooterSetup.addEventListener('click', () => els.setupModal.classList.remove('hidden'));
+      els.btnCloseSetupModal.addEventListener('click', () => els.setupModal.classList.add('hidden'));
+      els.btnDoneSetupModal.addEventListener('click', () => els.setupModal.classList.add('hidden'));
+      els.btnCopyLocalCmd.addEventListener('click', () => {
+        if (copyToClipboard('python -m http.server 5500')) showToast('Localhost command copied!', 'success');
+      });
+
+      // Confirm Modal Listeners
+      els.btnConfirmCancel.addEventListener('click', closeConfirmModal);
+      els.btnConfirmOk.addEventListener('click', () => {
+        const fn = confirmCallback;
+        closeConfirmModal();
+        if (typeof fn === 'function') fn();
+      });
+
+      // ============================================================
+      // 20. STARTUP RESTORATION (HASH -> INDEXEDDB/LS -> AUTO-LOAD)
+      // ============================================================
+      async function loadFromSharedHash() {
+        const match = (window.location.hash || '').match(/data=([^&]+)/);
+        if (!match) return false;
+        const cfg = decodeShareHash(match[1]);
+        if (!cfg) {
+          showToast('Invalid or corrupted certificate link.', 'error');
+          return false;
+        }
+
+        state.templatePreset = cfg.tpl || 'gsa';
+        state.hostedImagePath = cfg.img || '';
+        state.hostedFontPath = cfg.fnt || DEFAULT_HOSTED_FONT;
+        state.githubRepoUrl = cfg.gh || '';
+        state.canvasWidth = Number(cfg.w) || BASE_WIDTH;
+        state.canvasHeight = Number(cfg.h) || BASE_HEIGHT;
+
+        state.fields = cfg.f.map((item, idx) => ({
+          id: 'sf_' + idx,
+          role: item.r || '',
+          label: item.l || `Field ${idx + 1}`,
+          type: item.tp === 'i' ? 'image' : 'text',
+          sigMode: item.tp === 'i' ? 'upload' : 'script',
+          value: item.lk ? (item.v || '') : '',
+          placeholder: item.p || `Enter ${item.l || 'details'}`,
+          locked: Boolean(item.lk),
+          x: typeof item.x === 'number' ? item.x : 50,
+          y: typeof item.y === 'number' ? item.y : 50,
+          font: item.fn || 'Google Sans',
+          weight: String(item.wt || '700'),
+          size: Number(item.s || 60),
+          color: item.c || '#202124',
+          align: item.a || 'center',
+          autoShrink: Boolean(item.as),
+          maxWidth: Number(item.mw || 72),
+          tilt: Number(item.tl || 0),
+          sigUrl: item.su || '',
+          sigImage: null,
+          sigHeight: Number(item.sh || 110),
+        }));
+
+        enterRecipientMode({ fromCreatorPreview: false });
+
+        const jobs = [];
+        if (state.hostedFontPath) jobs.push(loadHostedFont(state.hostedFontPath, { silent: true }));
+        if (state.hostedImagePath) {
+          jobs.push(loadHostedImage(state.hostedImagePath, { silent: true }));
+        } else {
+          // Silently check for ./certificate.jpg on the same host
+          jobs.push(loadHostedImage(DEFAULT_HOSTED_IMAGE, { silent: true }));
+        }
+
+        state.fields.forEach((f) => {
+          if (f.type === 'image' && f.sigUrl) {
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.onload = () => { f.sigImage = img; renderActiveView(); };
+            img.src = f.sigUrl;
+          }
+        });
+
+        await Promise.allSettled(jobs);
+        renderActiveView();
+        return true;
+      }
+
+      async function restoreCreatorFromBrowserStorage() {
+        let hasSavedState = false;
+        try {
+          const raw = localStorage.getItem(LS_STATE_KEY);
+          if (raw) {
+            const saved = JSON.parse(raw);
+            if (saved && Array.isArray(saved.fields)) {
+              hasSavedState = true;
+              state.templatePreset = saved.templatePreset || 'gsa';
+              state.bgType = saved.bgType || 'template';
+              state.localImageName = saved.localImageName || '';
+              state.hostedImagePath = saved.hostedImagePath || '';
+              state.hostedFontPath = saved.hostedFontPath || DEFAULT_HOSTED_FONT;
+              state.canvasWidth = Number(saved.canvasWidth) || BASE_WIDTH;
+              state.canvasHeight = Number(saved.canvasHeight) || BASE_HEIGHT;
+              state.legalAcknowledged = Boolean(saved.legalAcknowledged);
+              state.legalUsageMode = saved.legalUsageMode || 'gsa';
+              state.githubRepoUrl = saved.githubRepoUrl || '';
+              state.fields = saved.fields.map((f) => ({ ...f, sigImage: null }));
+              state.selectedFieldId = saved.selectedFieldId || state.fields[0]?.id || null;
+              els.hostedImagePathInput.value = state.hostedImagePath;
+            }
+          }
+        } catch (err) {
+          console.warn('Could not parse saved state:', err);
+        }
+
+        // Restore Blobs from IndexedDB (certificate image, custom font, signatures)
+        let restoredLocalBg = false;
+        if (state.bgType === 'local') {
+          const certRec = await idbGet('certImage');
+          if (certRec && certRec.blob) {
+            try {
+              const img = await blobToImage(certRec.blob);
+              state.loadedImage = img;
+              state.canvasWidth = img.naturalWidth || state.canvasWidth;
+              state.canvasHeight = img.naturalHeight || state.canvasHeight;
+              els.certUploadLabel.textContent = certRec.name || state.localImageName || 'Saved Certificate Image';
+              restoredLocalBg = true;
+            } catch (_) {}
+          }
+          if (!restoredLocalBg) {
+            state.bgType = 'template';
+          }
+        } else if (state.bgType === 'hosted' && state.hostedImagePath) {
+          await loadHostedImage(state.hostedImagePath, { silent: true });
+        }
+
+        const fontRec = await idbGet('customFont');
+        if (fontRec && fontRec.blob) {
+          try {
+            const buf = await fontRec.blob.arrayBuffer();
+            await registerCustomFontBuffer(buf, fontRec.name || 'CustomFont.ttf');
+          } catch (_) {}
+        }
+
+        // Restore any saved signature PNG blobs per field
+        for (const f of state.fields) {
+          if (f.type === 'image') {
+            const sigRec = await idbGet(`sig_${f.id}`);
+            if (sigRec && sigRec.blob) {
+              try {
+                f.sigImage = await blobToImage(sigRec.blob);
+              } catch (_) {}
+            } else if (f.sigUrl) {
+              const img = new Image();
+              img.crossOrigin = 'anonymous';
+              img.onload = () => { f.sigImage = img; renderActiveView(); };
+              img.src = f.sigUrl;
+            }
+          }
+        }
+
+        // Silent auto-load from localhost/GitHub folder if no local asset overrides exist
+        if (!state.customFontLoaded) {
+          loadHostedFont(state.hostedFontPath || DEFAULT_HOSTED_FONT, { silent: true });
+        }
+        if (!hasSavedState || (state.bgType === 'template' && !restoredLocalBg && !state.hostedImagePath)) {
+          loadHostedImage(DEFAULT_HOSTED_IMAGE, { silent: true });
+        }
+      }
+
+      async function initApp() {
+        loadHistoryFromStorage();
+        renderHistoryPanel();
+        updateHeaderFontBadge();
+
+        // Warm up primary Google Fonts & default Signature font so canvas renders cleanly on frame 1
+        try {
+          await Promise.allSettled([
+            document.fonts.load('700 48px "Google Sans"'),
+            document.fonts.load('700 48px "Plus Jakarta Sans"'),
+            document.fonts.load('400 52px "Great Vibes"'),
+          ]);
+          await document.fonts.ready;
+        } catch (_) {}
+
+        const openedShared = await loadFromSharedHash();
+        if (!openedShared) {
+          await restoreCreatorFromBrowserStorage();
+          syncPresetButtons();
+          updateResolutionBadges();
+          renderFieldList();
+          syncFieldEditor();
+          renderActiveView();
+        }
+      }
+
+      window.addEventListener('hashchange', () => {
+        if (window.location.hash.includes('data=')) {
+          loadFromSharedHash();
+        }
+      });
+
+      window.addEventListener('load', initApp);
+    })();
+  </script>
+</body>
+</html>
